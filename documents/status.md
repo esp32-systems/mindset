@@ -320,9 +320,12 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 10**, the mouse, joystick and gamepads. Every start shows
-the SYS CONFIG screen ("Power Fail" : the clock isn't written) ; ALT-RESET
-(`\r` in `-type`) leaves it.
+**Stage 11**, the real time clock, asked for before stage 10 (the mouse, joystick and
+gamepads).
+
+The supervisory 8042 starts with valid settings, Monitor chosen (`_SUPDefaultSettings`), so
+the BIOS no longer stops at the SYS CONFIG screen : it shows its MINDSET logo, or boots the
+disk by itself in about 10 seconds.
 
 ## Building and running
 

@@ -343,6 +343,36 @@ void SUPInitialise(const MCHROMS *roms) {
     for (int r = 0;r < ROWS;r++) rowKeys[r] = 0x1FF;
 }
 
+//
+//      The SYS CONFIG screen's settings, in the 8042's RAM. (The real one is always powered,
+//      so it keeps them while the machine is off.) Its program starts by filling them with
+//      01, which tells the BIOS that they were lost ; it then uses a television.
+//
+#define SETTINGS_RAM        (0x3D)                                                  // Bit 5 valid, bit 4 a television (F800:5A0E),
+#define POSITION_RAM        (0x3E)                                                  // and the screen's position.
+#define SETTINGS_LOST       (0x01)
+#define SETTINGS_DEFAULT    (0x24)                                                  // What SYS CONFIG stores for a monitor,
+#define POSITION_DEFAULT    (0x6D)                                                  // and for the position as it starts.
+#define START_CYCLES        (20000)                                                 // Far more than it takes to get there.
+
+/**
+ * @brief      Start with an RGB monitor chosen : run the 8042 until it has filled its settings
+ *             with 01, then put these there, as if they had been kept. (Until stage 11 keeps
+ *             them in a file.)
+ */
+static void _SUPDefaultSettings(void) {
+    supervisor.ram[SETTINGS_RAM] = supervisor.ram[POSITION_RAM] = 0;
+    for (int i = 0;i < START_CYCLES;i++) {
+        MCS48Execute(&supervisor,1);
+        if (supervisor.ram[SETTINGS_RAM] == SETTINGS_LOST && supervisor.ram[POSITION_RAM] == SETTINGS_LOST) {
+            supervisor.ram[SETTINGS_RAM] = SETTINGS_DEFAULT;
+            supervisor.ram[POSITION_RAM] = POSITION_DEFAULT;
+            return;
+        }
+    }
+    LOG("The supervisory 8042 didn't start : no default settings");
+}
+
 /**
  * @brief      Reset both : their ports all high (INT3 off, the LEDs off, the serial line
  *             high).
@@ -356,4 +386,5 @@ void SUPReset(void) {
     edgeCount = 0;
     gcpInterrupt = false;
     P186SetInput(3,false);
+    _SUPDefaultSettings();
 }
