@@ -309,6 +309,13 @@ appendices F and G) says the CSP does.
   movement counter. P2 bit 5 low reads the joystick *(MAME)*.
 - 84 keys, 10 function keys, a SYS CONFIG key, and an on/off rocker that resets
   the keyboard's processor.
+- The serial line (keyboard ROM 372-3A5) : the 8749 sends a byte as P2 bit 6
+  high then low (a start), the 8 bits from bit 0 (RRC), a parity bit (F0 : 1
+  if the byte has an odd number of ones, so even parity), then low. Each bit is held by a delay loop (3C0 : about 56
+  machine cycles, 140us at 6MHz), so a bit lasts about 2.3 scanlines. The 8042
+  polls T0 for it (JNT0 at 101, 121, ...). The emulator keeps the line's
+  changes with where in the scanline they fell (`supervisor.c`).
+- At start up the supervisory 8042 turns the red LED on.
 
 ## Disks
 
@@ -334,6 +341,11 @@ disassembly and the Developer's Guide should answer most of them.
   emulated as 8K of saved RAM.
 - **Power control** through the supervisory 8042.
 - **The sound processor's interface** (see Sound, Not yet known).
+- **Start up, as far as the emulator goes** (stage 4): the BIOS talks to the
+  supervisory 8042 at once, waits on the sound 8042 for about 40 seconds (it
+  isn't written yet), then waits for a key (INT 16h, F800:0607). With a key
+  (`-type`), it starts the GCP and waits at F800:2AD0 for bit 9 of the GCP's
+  status word (BFD74) : the GCP's "done", stage 6.
 - **Port 804C**: the BIOS reads a word from it at the start of its disk routine
   (F800:0B24) and throws it away : perhaps a strobe. It is not in MAME's map.
 - **Which DMA request the floppy uses**: the table above gives DRQ0, but MAME

@@ -1,0 +1,33 @@
+# Differences from MAME
+
+MAME's Mindset driver is the only other emulation of the machine, and it is used
+here as a reference : run as a program, to trace and compare, and read for the
+wiring it has worked out (marked *(MAME)* in `hardware.md`). No code is taken
+from it.
+
+This lists where this emulator differs from MAME in ways that may be bugs (in
+either), for finding and fixing them : where the two disagree and nothing yet
+says which is right, and what is not written yet. Differences made on purpose
+(design decisions, such as emulating the sound processor by function, or the
+frame timing until the display is written) are not listed. Keep it up to date
+as stages are done.
+
+## Not settled (the documents and MAME disagree, or nothing says)
+
+| What | MAME | Here |
+| --- | --- | --- |
+| Which DMA request the floppy uses | DRQ1, shared with the IBM trap | Not yet wired. `hardware.md` gives DRQ0. Stage 7 / 8. |
+| The 80186's timer inputs (TMR IN0, IN1) | Left as MAME's 80186 has them | Taken as held high, so the timers count. Agrees with MAME's start up timing. |
+| Port 804C | Not mapped | A stub that reads FFFF : the BIOS reads it and throws it away. |
+| The 80186's instruction timings | MAME's | Intel's data sheet : the BIOS's CPU timing loop (F800:00D5) ends 2 passes in 10,300 later here (0.02%). One of the two has an instruction's cycles wrong. |
+
+## Not written yet (stubs : reads FF, writes lost, logged)
+
+| What | Stage |
+| --- | --- |
+| The display processor (8320, 8322), the picture | 5 |
+| The GCP (8300) : the BIOS waits for it to finish at F800:2AD0 | 6 |
+| The floppy controller (8050-8062) | 7 |
+| The IBM trap (0000-7FFF, 8040, 8048) | 8 |
+| The sound 8042 (82A0-82A3) : the BIOS waits on it for about 40 seconds | 9 |
+| The module bays (8080-81FF), the mouse and the joystick (the 8749 reads no movement and nothing pressed) | 10 |

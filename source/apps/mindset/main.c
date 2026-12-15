@@ -17,6 +17,9 @@
 //                           then stop
 //          -replay <file>   MAME's IN values, for that comparison
 //          -listing <dir>   Disassemblies of the ROMs, and stop
+//          -type <text>     Type on the keyboard (\n is RETURN), after -typedelay
+//                           seconds of machine time (60 : the BIOS waits on the sound
+//                           processor until then)
 //
 //      Every five seconds it logs how busy it is (the share of real time spent running the
 //      machine), where the 80186 is, and the I/O done (MCHLogIOSummary) : what the BIOS is
@@ -93,7 +96,7 @@ static void _TraceMAME(int count) {
 int MAINPROGRAM(void) {
     DSPInitialise();                                                                // The HDMI display (or window), all black.
     HIDInitialise();                                                                // The USB keyboard, mouse and gamepads.
-    LOG("Mindset emulator : stage 3, the machine (%s)",COMPlatformName());
+    LOG("Mindset emulator : stage 4, the keyboard (%s)",COMPlatformName());
     DSPFillRect(0,0,DSP_WIDTH,DSP_HEIGHT,BLANK_COLOUR);
     DSPFlush(0,DSP_HEIGHT);
 
@@ -114,6 +117,11 @@ int MAINPROGRAM(void) {
     const char *replay = _Option("-replay");
     if (replay != NULL) MCHSetReplay(replay);
     MCHReset();                                                                     // CS:IP = FFFF:0000
+    const char *type = _Option("-type");
+    if (type != NULL) {
+        const char *delay = _Option("-typedelay");
+        MCHTypeText(type,delay != NULL ? atoi(delay) : 60);
+    }
     const char *trace = _Option("-trace");
     if (trace != NULL) {                                                            // -trace : then stop (it is for
         _TraceMAME(atoi(trace));                                                    // comparing, run headless).

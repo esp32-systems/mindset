@@ -5,3 +5,5 @@
                    scripts/tracecompare.py, so the two can be compared further
   -listing <dir>   write disassemblies of the four ROMs (the BIOS, the supervisory,
                    keyboard and sound processors') to that directory, and stop
+  -type <text>     type that on the keyboard (\n is RETURN), after -typedelay seconds
+                   of machine time (default 60)

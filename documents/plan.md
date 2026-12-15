@@ -158,7 +158,7 @@ Each stage ends with something that can be seen working.
   disassembly, memory, breakpoints, step and step over.
 - Done when: the BIOS runs from reset (FFFF0) and the log shows where it waits.
 
-### 4. The supervisory 8042 and the keyboard
+### 4. The supervisory 8042 and the keyboard (done)
 
 - The supervisory 8042 and keyboard 8749 running their ROMs, joined through T0,
   the 80186 talking to the 8042 at 8280 and taking INT3.

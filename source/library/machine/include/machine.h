@@ -45,4 +45,5 @@ uint32_t MCHFrameCount(void);                                                   
 int MCHScanline(void);                                                              // The line being run (0-261).
 
 void MCHSetReplay(const char *file);                                                // -replay : MAME's IN values.
+void MCHTypeText(const char *text,int delaySeconds);                                // Type, after that much machine time.
 void MCHLogIOSummary(void);                                                         // Log the I/O since the last call.

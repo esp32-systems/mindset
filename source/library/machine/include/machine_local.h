@@ -25,3 +25,15 @@ void IOWrite8(uint16_t port,uint8_t data);
 uint16_t IORead16(uint16_t port);
 void IOWrite16(uint16_t port,uint16_t data);
 void IOReset(void);
+
+//
+//      The supervisory 8042 and the keyboard's 8749 (supervisor.c).
+//
+void SUPInitialise(const MCHROMS *roms);                                            // Their ROMs and pins. Once.
+void SUPReset(void);
+void SUPRunLine(void);                                                              // Both, for a scanline.
+void SUPUpdateKeys(void);                                                           // The PC's keyboard into the matrix.
+uint8_t SUPHostRead(uint16_t port);                                                 // The 80186 at 8280-8283.
+void SUPHostWrite(uint16_t port,uint8_t data);
+bool SUPModuleIDMode(void);                                                         // The bays show their IDs.
+void SUPTypeKey(uint8_t key,bool shift);                                            // Hold a key down (0 none).

@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 3.
+Last updated: 15th December 2026, after stage 4.
 
 ## Done
 
@@ -13,7 +13,8 @@ Last updated: 15th December 2026, after stage 3.
 | 0 | Skeleton from the c65-emulator : build, SDL runtime, hardware modules | `061c6a5` |
 | 1 | The 80186 core and disassembler, running the BIOS | `fbcc6a1` |
 | 2 | The MCS-48 core and disassembler; ROM listings; the speed with all three CPUs | `ef9a8ec`, `69db6bf` |
-| 3 | The machine : memory map, the 80186's peripherals, I/O stubs, the debugger | this |
+| 3 | The machine : memory map, the 80186's peripherals, I/O stubs, the debugger | `bb206be` |
+| 4 | The supervisory 8042 and the keyboard 8749, joined and connected; `-type` | this |
 
 ### Stage 1 in detail
 
@@ -113,6 +114,32 @@ Last updated: 15th December 2026, after stage 3.
   it goes as the devices are written). On the PC, 60-80 times real time
   (`-fast`).
 
+### Stage 4 in detail
+
+- `source/library/machine/src/supervisor.c` : the supervisory 8042 and the
+  keyboard 8749 running their ROMs, wired as `hardware.md` gives : the 8042's
+  host side at 8280 / 8282, its P2 to the LEDs (logged as they change), the
+  module ID mode and INT3; the 8749's rows and columns to the key matrix (read
+  from the PC's keyboard once a frame, by position : MAME's matrix, with START
+  on right ALT and BREAK on right CTRL); the serial line from the 8749's P2 bit
+  6 to the 8042's T0. The mouse and joystick read as nothing (stage 10).
+- The serial line : each CPU runs a scanline at a time, so the keyboard runs
+  first and its changes of the line are kept with where in the line they fell;
+  the 8042 reads T0 at the same point in its own time. (A bit lasts about 2.3
+  scanlines.)
+- `io.c`'s devices now have read and write functions; a device without them is
+  a stub. Words are two byte accesses, the port and the next.
+- `-type <text>` (and `-typedelay <seconds>`, default 60) presses keys in the
+  matrix, to run headless.
+- **The check** : the BIOS talks to the 8042 at once (stage 3 waited 5 seconds
+  for it), the 8042 turns the red LED on, and a typed key goes 8749 → serial
+  line → 8042 → 80186 : the BIOS leaves its INT 16h wait, talks to the 8042
+  again and starts the GCP, then waits at F800:2AD0 for the GCP to finish
+  (stage 6). It still waits about 40 seconds on the sound 8042 first (stage 9).
+- Board : real time, 61% busy. PC : about 70 times real time.
+- `documents/mame-differences.md` lists where the emulator and MAME differ in
+  ways that may be bugs, and what isn't written yet.
+
 ## Disassemblies
 
 `documents/disassembly` has straight disassemblies of the four ROMs (the BIOS, and
@@ -124,11 +151,10 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 4 : the supervisory 8042 and the keyboard** : connect the two MCS-48s
-(the 8042's host interface at 8280-8283, its ports, INT3, T0 from the 8749's
-serial line; the 8749's key matrix from the USB keyboard). The BIOS should then
-stop waiting on 8282, and take a key at INT 16h. The supervisory ROM's
-disassembly (`documents/disassembly/supervisor-8042.lst`) is the place to start.
+**Stage 5 : the display processor** : the registers at 8320 / 8322, the modes,
+the palette, drawing video RAM (big endian words) a line at a time into the
+frame buffer, and INT1 / INT2 from its timing rather than the fixed lines of
+stage 3. Then stage 6, the GCP, which the BIOS waits on at F800:2AD0.
 
 ## Building and running
 
@@ -143,7 +169,7 @@ make serial                     # the board's log (picocom)
 - PC options : `build/mindset --help`. `-headless` (no window), `-fast` (flat
   out), `-debug` (start in the debugger), `-trace <n>` (MAME's trace layout,
   then stop), `-replay <file>` (MAME's I/O values), `-listing <dir>` (the ROM
-  disassemblies, then stop).
+  disassemblies, then stop), `-type <text>` / `-typedelay <s>` (type keys).
 - The PC window : the frame buffer is 640 x 400 (the Mindset's picture), scaled
   up by SDL to the largest whole multiple that fits 85% of the screen. The board's
   frame buffer is 1280 x 720 (HDMI).

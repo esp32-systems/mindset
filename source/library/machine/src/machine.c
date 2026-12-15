@@ -26,7 +26,8 @@
 //      Time : NTSC, 60 frames of 262 lines a second, 15,720 lines. Each line the 80186
 //      (6MHz) runs 381.7 cycles, the supervisory 8042 (14.318MHz / 2, 15 clocks a machine
 //      cycle) 30.4, and the keyboard's 8749 (6MHz / 15) 25.4 ; the fractions are carried in
-//      thousandths. The 80186 runs first, then the MCS-48s catch up to the end of the line.
+//      thousandths. The 80186 runs first, then the MCS-48s catch up to the end of the line
+//      (supervisor.c).
 //      The 80186 is also stopped when one of its timers is due, so a timer interrupts on
 //      time.
 //
@@ -39,6 +40,7 @@
 // *******************************************************************************************
 
 #include "machine_local.h"
+#include "usb_keycodes.h"
 #ifdef CPU_DEBUGGER
 #include "cpu_debugger.h"
 #endif
@@ -132,16 +134,11 @@ static const P186BUS dmaBus = {
 // *******************************************************************************************
 
 #define LINES_PER_SECOND    (MCH_LINES_PER_FRAME * MCH_FRAMES_PER_SECOND)           // 15,720
-#define SUPERVISOR_HZ       (14318180 / 2 / 15)                                     // Machine cycles a second
-#define KEYBOARD_HZ         (6000000 / 15)
 
 #define VBLANK_FIRST_LINE   (242)                                                   // INT1 high from here to the end
 #define DISPLAY_INT_LINE    (199)                                                   // INT2 high on this line
 
-static MCS48STATE supervisor;                                                       // The supervisory 8042 (UPI-41)
-static MCS48STATE keyboard;                                                         // The keyboard's 8749 : neither is
-                                                                                    // connected yet (stage 4).
-static int64_t owed86,owedSupervisor,owedKeyboard;                                  // Thousandths of a cycle, carried.
+static int64_t owed86;                                                              // Thousandths of a cycle, carried.
 static int lineLeft;                                                                // 80186 cycles left in this line
 static int scanline;                                                                // The line (0-261)
 static uint32_t frameCount;                                                         // Frames since the reset
@@ -174,8 +171,7 @@ static void _MCHFrameSignals(void) {
  *             and the next line starts (and every 262, the next frame).
  */
 static void _MCHEndOfLine(void) {
-    MCS48Execute(&supervisor,_MCHLineCycles(&owedSupervisor,SUPERVISOR_HZ));
-    MCS48Execute(&keyboard,_MCHLineCycles(&owedKeyboard,KEYBOARD_HZ));
+    SUPRunLine();
     P186Sync(CPU86CyclesNow());
     if (++scanline == MCH_LINES_PER_FRAME) {
         scanline = 0;
@@ -230,10 +226,82 @@ int MCHStep(void) {
     return ran;
 }
 
+// *******************************************************************************************
+//
+//              Typing : keys pressed in the matrix, as if on the keyboard
+//
+// *******************************************************************************************
+
+#define TYPE_FRAMES     (6)                                                         // Frames a key is down, then up.
+
+static const char *typing = NULL;                                                   // What is left to type,
+static uint32_t typeFrame;                                                          // and the frame to type the next at.
+
+/**
+ * @brief      Type text on the Mindset's keyboard (for running headless, and checking the
+ *             keyboard), starting after some seconds of machine time. Letters, digits,
+ *             space and the unshifted punctuation of a US keyboard ; \n (the two
+ *             characters, as a command line gives them) or a newline is RETURN.
+ *
+ * @param[in]  text          The text (kept : it must last)
+ * @param[in]  delaySeconds  When to start
+ */
+void MCHTypeText(const char *text,int delaySeconds) {
+    typing = text;
+    typeFrame = frameCount + (uint32_t)delaySeconds * MCH_FRAMES_PER_SECOND;
+}
+
+/**
+ * @brief      The USB key for a character, and whether it needs SHIFT.
+ *
+ * @return     The key, 0 if it can't be typed.
+ */
+static uint8_t _MCHKeyFor(char c,bool *shift) {
+    static const char punctuation[] = " -=[]\\;',./`";
+    static const uint8_t punctuationKeys[] = { KEY_SPACE,KEY_MINUS,KEY_EQUAL,KEY_LEFTBRACE,KEY_RIGHTBRACE,
+                                              KEY_BACKSLASH,KEY_SEMICOLON,KEY_APOSTROPHE,KEY_COMMA,
+                                              KEY_DOT,KEY_SLASH,KEY_GRAVE };
+    *shift = (c >= 'A' && c <= 'Z');
+    if (c >= 'a' && c <= 'z') return KEY_A + (c - 'a');
+    if (c >= 'A' && c <= 'Z') return KEY_A + (c - 'A');
+    if (c >= '1' && c <= '9') return KEY_1 + (c - '1');
+    if (c == '0') return KEY_0;
+    if (c == '\n') return KEY_ENTER;
+    for (int i = 0;punctuation[i] != '\0';i++) if (punctuation[i] == c) return punctuationKeys[i];
+    return 0;
+}
+
+/**
+ * @brief      Once a frame : the next key down, or up.
+ */
+static void _MCHTypeUpdate(void) {
+    if (typing == NULL || frameCount < typeFrame) return;
+    static bool down = false;
+    if (down) {                                                                     // Up, and on to the next.
+        SUPTypeKey(0,false);
+        down = false;
+        if (*typing == '\0') typing = NULL;
+    } else if (*typing != '\0') {                                                   // The next down.
+        char c = *typing++;
+        if (c == '\\' && *typing == 'n') { c = '\n';typing++; }
+        bool shift;
+        uint8_t key = _MCHKeyFor(c,&shift);
+        if (key != 0) {
+            SUPTypeKey(key,shift);
+            down = true;
+        }
+    } else {
+        typing = NULL;
+    }
+    typeFrame = frameCount + TYPE_FRAMES;
+}
+
 /**
  * @brief      Run a 60th of a second : through the debugger, if there is one.
  */
 void MCHRunFrame(void) {
+    _MCHTypeUpdate();
+    SUPUpdateKeys();                                                                // The keyboard, once a frame.
     #ifdef CPU_DEBUGGER
     DBGExecute(MCH_CYCLES_PER_FRAME);
     #else
@@ -269,10 +337,7 @@ void MCHInitialise(const MCHROMS *roms) {
     _MCHMap(VRAM_START,VRAM_SIZE,vram,true);
     _MCHMap(ROM_START,ROM_SIZE,rom,false);
 
-    supervisor.kind = MCS48_UPI41;supervisor.name = "supervisor";
-    supervisor.rom = roms->supervisor;supervisor.romSize = (uint16_t)roms->supervisorSize;
-    keyboard.kind = MCS48_8048;keyboard.name = "keyboard";
-    keyboard.rom = roms->keyboard;keyboard.romSize = (uint16_t)roms->keyboardSize;
+    SUPInitialise(roms);
     P186Initialise(&dmaBus);
 }
 
@@ -282,10 +347,9 @@ void MCHInitialise(const MCHROMS *roms) {
 void MCHReset(void) {
     CPU86Reset();
     P186Reset();
-    MCS48Reset(&supervisor);
-    MCS48Reset(&keyboard);
+    SUPReset();
     IOReset();
-    owed86 = owedSupervisor = owedKeyboard = 0;
+    owed86 = 0;
     scanline = 0;frameCount = 0;
     lineLeft = _MCHLineCycles(&owed86,MCH_CPU_HZ);
     _MCHFrameSignals();

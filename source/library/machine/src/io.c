@@ -11,10 +11,14 @@
 // *******************************************************************************************
 //
 //      The ports are those of documents/hardware.md ("I/O Map"). Each device is a range
-//      in the table below. Until it is written (the stage is given), a device's reads give
-//      FF (FFFF for a word) and its writes are lost : the first IO_LOG_LIMIT accesses to
-//      each are logged, with where the CPU was, and all are counted, for
-//      MCHLogIOSummary() (which shows what the BIOS is waiting on).
+//      in the table below, with the functions that read and write a byte of it. A word is
+//      two bytes, the port and the next (the devices are on the low byte of the bus ; the
+//      odd ports are the high byte).
+//
+//      Until a device is written (the stage is given), it is a stub : its reads give FF
+//      and its writes are lost, and the first IO_LOG_LIMIT accesses to it are logged, with
+//      where the CPU was. Every access to every device is counted, for MCHLogIOSummary()
+//      (which shows what the BIOS is busy with, or waiting on).
 //
 //      -replay (MCHSetReplay) gives each IN the value MAME's did, from a file made by
 //      scripts/tracecompare.py, to compare the two traces : see documents/status.md.
@@ -30,6 +34,8 @@ typedef struct _IODevice {
     uint16_t first,last;                                                            // Its ports
     const char *name;                                                               // What it is,
     const char *stage;                                                              // and the plan's stage that does it.
+    uint8_t (*read)(uint16_t port);                                                 // Its functions : NULL for a stub.
+    void (*write)(uint16_t port,uint8_t data);
     uint32_t logged;                                                                // Accesses logged so far,
     uint32_t reads,writes;                                                          // and counted since the last summary.
 } IODEVICE;
@@ -48,7 +54,7 @@ static IODEVICE devices[] = {
     { 0x8060,0x8061,"8272 status","7" },
     { 0x8062,0x8063,"8272 data","7" },
     { 0x8080,0x81FF,"module bays","10" },
-    { 0x8280,0x8283,"supervisory 8042","4" },
+    { 0x8280,0x8283,"supervisory 8042","4",SUPHostRead,SUPHostWrite },
     { 0x82A0,0x82A3,"sound 8042","9" },
     { 0x8300,0x8301,"GCP start","6" },
     { 0x8320,0x8321,"display data","5" },
@@ -121,16 +127,15 @@ static IODEVICE *_IOFind(uint16_t port) {
 }
 
 /**
- * @brief      Log an access to a stub (the first few to each device), and count it.
+ * @brief      Log an access to a stub (the first few to each device).
  *
+ * @param      d      The device
  * @param[in]  port   The port
  * @param[in]  write  A write (else a read)
  * @param[in]  word   A word (else a byte)
  * @param[in]  data   What was written, or read
  */
-static void _IOStub(uint16_t port,bool write,bool word,uint16_t data) {
-    IODEVICE *d = _IOFind(port);
-    if (write) d->writes++; else d->reads++;
+static void _IOStubLog(IODEVICE *d,uint16_t port,bool write,bool word,uint16_t data) {
     if (d->logged < IO_LOG_LIMIT) {
         d->logged++;
         LOG("I/O %s %04X %s %0*X  (%s, stage %s) at %04X:%04X%s",write ? "write" : "read ",port,
@@ -188,6 +193,26 @@ static void _IOReplayPCB(uint16_t port,uint16_t ours) {
 }
 
 /**
+ * @brief      Read a byte from a device (a stub reads FF), counted ; with -replay, MAME's
+ *             value instead (the device is still read, for what reading does to it).
+ *
+ * @param      d     The device
+ * @param[in]  port  The port
+ */
+static uint8_t _IODeviceRead(IODEVICE *d,uint16_t port) {
+    d->reads++;
+    return (d->read != NULL) ? d->read(port) : 0xFF;
+}
+
+/**
+ * @brief      Write a byte to a device (a stub loses it), counted.
+ */
+static void _IODeviceWrite(IODEVICE *d,uint16_t port,uint8_t data) {
+    d->writes++;
+    if (d->write != NULL) d->write(port,data);
+}
+
+/**
  * @brief      IN a byte.
  */
 uint8_t IORead8(uint16_t port) {
@@ -197,9 +222,11 @@ uint8_t IORead8(uint16_t port) {
         if (replayFile != NULL) _IOReplayPCB(port,b);
         return b;
     }
+    IODEVICE *d = _IOFind(port);
+    uint8_t data = _IODeviceRead(d,port);
     int replay = _IOReplay(port);
-    uint8_t data = (replay >= 0) ? (uint8_t)replay : 0xFF;
-    _IOStub(port,false,false,data);
+    if (replay >= 0) data = (uint8_t)replay;
+    if (d->read == NULL) _IOStubLog(d,port,false,false,data);
     return data;
 }
 
@@ -213,11 +240,13 @@ void IOWrite8(uint16_t port,uint8_t data) {
         P186Write(port & 0xFE,(port & 1) ? (uint16_t)(data << 8) : data,MCHCyclesNow());
         return;
     }
-    _IOStub(port,true,false,data);
+    IODEVICE *d = _IOFind(port);
+    _IODeviceWrite(d,port,data);
+    if (d->write == NULL) _IOStubLog(d,port,true,false,data);
 }
 
 /**
- * @brief      IN a word.
+ * @brief      IN a word : the port (low byte) and the next (high).
  */
 uint16_t IORead16(uint16_t port) {
     if (P186IsControlBlockPort(port)) {
@@ -225,19 +254,26 @@ uint16_t IORead16(uint16_t port) {
         if (replayFile != NULL) _IOReplayPCB(port,w);
         return w;
     }
+    IODEVICE *d = _IOFind(port);
+    uint16_t data = _IODeviceRead(d,port) | (_IODeviceRead(_IOFind(port + 1),port + 1) << 8);
+    d->reads--;                                                                     // (Counted once.)
     int replay = _IOReplay(port);
-    uint16_t data = (replay >= 0) ? (uint16_t)replay : 0xFFFF;
-    _IOStub(port,false,true,data);
+    if (replay >= 0) data = (uint16_t)replay;
+    if (d->read == NULL) _IOStubLog(d,port,false,true,data);
     return data;
 }
 
 /**
- * @brief      OUT a word.
+ * @brief      OUT a word : the low byte to the port, the high to the next.
  */
 void IOWrite16(uint16_t port,uint16_t data) {
     if (P186IsControlBlockPort(port)) {
         P186Write(port & 0xFE,data,MCHCyclesNow());
         return;
     }
-    _IOStub(port,true,true,data);
+    IODEVICE *d = _IOFind(port);
+    _IODeviceWrite(d,port,(uint8_t)data);
+    _IODeviceWrite(_IOFind(port + 1),port + 1,(uint8_t)(data >> 8));
+    d->writes--;
+    if (d->write == NULL) _IOStubLog(d,port,true,true,data);
 }
