@@ -24,7 +24,7 @@ Last updated: 15th December 2026, after stage 14.
 | 11 | The real time clock : the PC's time, or NTP on the board; the settings in `mindset.cfg` | `0a482b4` |
 | 12 | The board at full speed : the display drawn by the second core | `3fd5b94` |
 | 13 | `dosdisk.py`, and `control.py`'s DOS disks and `run`; the README, install, getting started and limits documents | `d447cd9` |
-| 14 | Cartridges : ROM, RAM and both; `makecart.py` | this one |
+| 14 | Cartridges : ROM, RAM and both; `makecart.py` | `0a9d5d4` |
 
 ### Stage 1 in detail
 
