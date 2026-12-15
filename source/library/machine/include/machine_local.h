@@ -78,6 +78,7 @@ void DSKFormat(int drive,int cylinder,int side,const uint8_t *ids,int count,uint
 //      The display processor (video.c).
 //
 void VIDReset(uint8_t *videoRAM);                                                   // The registers, and the video RAM.
+void VIDRedraw(void);                                                               // Draw it all again (after the menu).
 void VIDEndOfLine(int line,int next);                                               // Draw the line run ; INT1, INT2.
 uint16_t VIDRead(uint16_t port);                                                    // 8320, 8322
 void VIDWrite(uint16_t port,uint16_t data);

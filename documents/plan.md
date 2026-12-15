@@ -181,7 +181,7 @@ Each stage ends with something that can be seen working.
   start up screen shows. Everything after it, SYS CONFIG included, the BIOS
   draws with the GCP, so that check moved to stage 6.)
 
-### 6. The graphics coprocessor
+### 6. The graphics coprocessor (done)
 
 - The command area at BFD74, the parameter block, all the logic modes, pixel
   widths, transparency, masks, pattern fill, fast copy and the status bits.
@@ -194,12 +194,13 @@ Each stage ends with something that can be seen working.
   (paragraphs joined, page headers, footers and numbers removed, tables kept as
   tables), without the text the OCR picked up from the figures. The GCP's
   commands are in its section 4.
-- Checked with what the BIOS, the diagnostics disk and Lumena draw, compared
+- Checked with what the BIOS, the diagnostics disk, Lumena, Designer, PC
+  Paintbrush and the POP demo draw, compared
   with the guide and with MAME.
 - Done when: the BIOS's text (drawn by the GCP) is right in every mode, and the
   SYS CONFIG screen shows (moved here from stage 5).
 
-### 7. Floppy disks and DOS
+### 7. Floppy disks and DOS (done)
 
 - ImageDisk files read directly (`disk.c`), each track's sectors with their own
   IDs; plain images by their size; disks written back after writes.

@@ -24,7 +24,11 @@
  * @return     The instruction's length
  */
 int DBGDisassemble(uint16_t segment,uint16_t offset,char *buffer) {
-    return CPU86Disassemble(segment,offset,DBGMachinePeek,buffer);
+    int length = CPU86Disassemble(segment,offset,DBGMachinePeek,buffer);
+    for (char *p = buffer;*p != '\0';p++) {                                         // Shown in lower case.
+        if (*p >= 'A' && *p <= 'Z') *p = (char)(*p - 'A' + 'a');
+    }
+    return length;
 }
 
 /**

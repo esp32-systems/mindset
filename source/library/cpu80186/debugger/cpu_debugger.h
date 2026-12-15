@@ -19,9 +19,8 @@
 //      instruction, while CPU86_LINE_BREAK is set (cpu86.breakAddress[], cpu86.breakHit) :
 //      the BIOS is in ROM (in flash on the board), so it can't be patched.
 //
-//      It starts off : the function keys do nothing until it is turned on, by the Windows
-//      key, or by holding CTRL, SHIFT and ALT together. Then F6 stops it. The runtime's
-//      -debug option starts it on and stopped.
+//      It is always on : F10 stops the program (the Mindset's F10 is on Num Lock). The
+//      runtime's -debug option starts it stopped.
 //
 //      Keys, when stopped :
 //          F1      Reset                       F7      Step one instruction
@@ -30,7 +29,7 @@
 //          0-9 A-F Into the code address (SSSS:OOOO : 8 digits set both) ; with SHIFT or
 //                  CTRL, into the data address (5 digits, 20 bits).
 //          TAB     Held : the Mindset's display instead.
-//      Running : F6 stops, F1 resets.
+//      Running : F10 stops (the only key it takes then).
 //
 //      The screen is drawn in the middle of the display's frame buffer, over what is there,
 //      which is put back when it goes. While it shows, the application should not draw

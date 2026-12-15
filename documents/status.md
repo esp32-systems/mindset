@@ -16,8 +16,8 @@ Last updated: 15th December 2026, during stage 7.
 | 3 | The machine : memory map, the 80186's peripherals, I/O stubs, the debugger | `bb206be` |
 | 4 | The supervisory 8042 and the keyboard 8749, joined and connected; `-type` | `facdffb` |
 | 5 | The display processor : registers, modes, palette, INT1 / INT2; `-seconds`, `-screenshot` | `dc332c7` |
-| 6 | The GCP (in progress) : transfers, right to left, collision; the Developer's Guide as a clean PDF | `fb65e50` |
-| 7 | Floppy disks (in progress) : the 8272, IMD disks, MS-DOS boots and writes | (this commit) |
+| 6 | The GCP : transfers, right to left, collision; the Developer's Guide as a clean PDF | `fb65e50`, (this commit) |
+| 7 | Floppy disks : the 8272, IMD disks, MS-DOS boots and writes; the F12 disk menu; control.py | `3f4a092`, (this commit) |
 
 ### Stage 1 in detail
 
@@ -92,8 +92,8 @@ Last updated: 15th December 2026, during stage 7.
   (the exact cycle count from inside `CPU86Execute()`, for the timers).
 - `source/library/cpu80186/debugger` : the debugger, adapted from the c65's (its
   frame, keys and font). On the PC, `-debug` starts in it (not with
-  `-headless`); otherwise the Windows key, or CTRL SHIFT ALT, turns it on and F6
-  stops. F1 reset, F2 code at CS:IP, F5 run, F7 step, F8 step over (CALL, INT,
+  `-headless`). It is always on : F10 stops the Mindset and shows it (the
+  Mindset's own F10 is now on Num Lock), and its disassembly is in lower case. F1 reset, F2 code at CS:IP, F5 run, F7 step, F8 step over (CALL, INT,
   REP, LOOP), F9 breakpoint, hex digits for the code address (SSSS:OOOO) or with
   SHIFT / CTRL the data address, TAB held shows the display. It shows the
   disassembly, the registers and flags, the cycles, the interrupt controller and
@@ -173,7 +173,7 @@ Last updated: 15th December 2026, during stage 7.
   whole frame buffer each frame, needless as the rows go by DMA, and drawing
   every line every frame.) PC : about 68 times real time.
 
-### Stage 6 so far
+### Stage 6 in detail
 
 - `source/library/machine/src/gcp.c` : the GCP, started by a write to 8300.
   Global modes 0101 and 0005 do the transfer in the parameter block the command
@@ -199,10 +199,21 @@ Last updated: 15th December 2026, during stage 7.
 - The GCP's interrupt : global mode bit 1 asks for it ; it shares INT3 with the
   8042 and reads on the 8042's P1 bit 7, cleared by writing 8340 (worked out
   from the BIOS's INT3 handler : `hardware.md`).
-- Left : the time a transfer takes, and the plan's checks with the diagnostics disk and Lumena, which need floppy
-  disks (stage 7). So stage 6 isn't marked done.
+- **The checks with disks** (after stage 7) : the diagnostics disk's disk,
+  memory and keyboard tests pass ; PC Paintbrush draws its screen (menus, tools,
+  palette) ; Designer draws its Master Menu ; the POP demo draws and animates its
+  pictures ; Lumena shows its title and waits for the pen (stage 10).
+- **A display bug found** : mode bits 10-9 are the pixels a byte as a power of
+  2 (as MAME) : at 320 across 0 = 4 bits, 1 = 2, 2 = 1 ; at 640 across 0 = 2, 1 = 1.
+  This fixed `msdos-2.11.imd`'s striped screen and the diagnostics' keyboard test.
+- **Copy protection** : Lumena and Designer read cylinder 40, which isn't in
+  the dumps (cylinders 0-39), so both refuse to run from them.
+  `software/lumena.imd` and `software/designer-program.imd` have the check
+  patched out (`software/README.md` says where) ; the dumps as they were are in
+  `software/old/`.
+- Left : the time a transfer takes (instant now) ; global mode 0501 (unknown).
 
-### Stage 7 so far
+### Stage 7 in detail
 
 - `source/library/machine/src/fdc.c` : the 8272 at command level (specify, sense
   drive, recalibrate, seek, sense interrupt, read / write (deleted) data, read
@@ -225,9 +236,12 @@ Last updated: 15th December 2026, during stage 7.
   2.00), its AUTOEXEC's DIR shows the files, `ver > hello.txt` writes a file and
   `type hello.txt` reads it back, and it is still there after a restart from the
   saved image.
-- Left : `msdos-2.11.imd` boots and runs, but its 640 x 200 x 2 bit
-  screen shows as vertical strips (a display or GCP problem ; or it wants the IBM
-  trap, stage 8). The disk menu (the c65-emulator's) to change disks.
+- `msdos-2.11.imd` boots and shows its directory (after the display fix, stage 6).
+- **The F12 menu** (`machine/src/menu.c`, from the c65-emulator's) : the files
+  and directories on the storage, Up / Down / PgUp / PgDn, Return puts the disk
+  in the drive (or "(no disk)" ejects it), TAB the other drive, R resets the
+  Mindset, F12 / ESC / Backspace closes it. The emulation stops while it is open.
+  ALT-F12 is still the Mindset's RESET (so ALT-F12 is ALT-RESET).
 - **The board boots MS-DOS from its SD card** (`mindset/disk0.imd`, put there with
   `control.py`) : seen by the user, a directory listing. A disk's sectors are in
   PSRAM : as separate small `malloc()`s they took all the internal RAM, and the
@@ -249,8 +263,7 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 7's rest** : the disk menu, `msdos-2.11.imd`'s screen.
-Then **stage 6's rest** (checks with `diagnostics.imd` and Lumena, `lumena.imd`).
+**Stage 8**, the IBM trap (the diagnostics' I/O trap test, IBM PC programs).
 Vyper (`software/vyper.imd`) needs 6, 7 and probably 9 and 10. Every start shows
 the SYS CONFIG screen ("Power Fail" : the clock isn't written) ; ALT-RESET
 (`\r` in `-type`) leaves it.

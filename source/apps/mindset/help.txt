@@ -11,3 +11,6 @@
                    of machine time (default 60)
   -disk0 <file>    put a disk image (.imd, or a plain .img) from the -storage directory in drive 0
   -disk1 <file>    the same for drive 1
+
+Keys : F12 opens the disk menu (ALT-F12 is the Mindset's RESET, so ALT-RESET),
+       F10 stops in the debugger (the Mindset's F10 is on Num Lock).

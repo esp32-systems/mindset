@@ -53,4 +53,6 @@ void DSKFlush(void);                                                            
 const char *DSKName(int drive);                                                     // The image in a drive ("" : none).
 void MCHTypeText(const char *text,int delaySeconds);                                // Type, after that much machine time.
 bool MCHIsTyping(void);                                                             // Still typing ?
+bool MENUUpdate(void);                                                              // The menu (F12) : true while open.
+bool MENUOwnsF12(void);                                                             // F12 is the menu's (not ALT-F12).
 void MCHLogIOSummary(void);                                                         // Log the I/O since the last call.

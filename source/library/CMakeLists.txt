@@ -34,7 +34,7 @@ endforeach()
 #       host sources are built as part of the library. usb/include/tusb_config.h sets it up.
 #
 #
-#       The 80186 debugger (F6), only in applications that ask for it : CPU_DEBUGGER = 1 in the
+#       The 80186 debugger (F10), only in applications that ask for it : CPU_DEBUGGER = 1 in the
 #       application's Makefile, which board.make passes in the environment.
 #
 #       Its header is always on the include path : the machine includes it only with

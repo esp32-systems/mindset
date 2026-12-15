@@ -183,9 +183,10 @@ int MAINPROGRAM(void) {
     uint32_t frames = 0;
     while (COMAppRunning()) {
         CTLUpdate();                                                                // Commands from the PC (control.py)
+        bool stopped = MENUUpdate() || CTLIsPaused();                               // The menu (F12) open, or paused.
         uint64_t now = COMClockMicroseconds();
-        if (fast || CTLIsPaused()) next = now;                                      // Flat out : no waiting. (Paused :
-        if (now >= next && !CTLIsPaused()) {                                        // none, and no frames.)
+        if (fast || stopped) next = now;                                            // Flat out : no waiting. (Stopped :
+        if (now >= next && !stopped) {                                              // none, and no frames.)
             if (now - next > 10 * FRAME_US) next = now;                             // Too far behind : catch up.
             next += FRAME_US;
             MCHRunFrame();

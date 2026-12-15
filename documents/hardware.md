@@ -384,6 +384,9 @@ appendices F and G) says the CSP does.
   polls T0 for it (JNT0 at 101, 121, ...). The emulator keeps the line's
   changes with where in the scanline they fell (`supervisor.c`).
 - At start up the supervisory 8042 turns the red LED on.
+- The emulator's keys : the Mindset's RESET is F12 (but F12 alone opens the
+  emulator's disk menu, so only ALT-F12, ALT-RESET, reaches the Mindset), and
+  its F10 is Num Lock (the PC's F10 stops in the debugger).
 
 ## Disks
 
@@ -392,7 +395,9 @@ appendices F and G) says the CSP does.
   CAD Draft, Designer, 4-Point Graphics, PC Paintbrush, an animation and a
   diagnostics disk; `msdos-2.11.imd` and `msdos-2.11-b.imd` are MS-DOS 2.11 (1985 ; the same sectors, two dumps).
 - Most are 360K IBM PC format (40 cylinders, 2 sides, 9 sectors of 512 bytes).
-  `msdos-2.00.imd` is MS-DOS 2.00 (VER says so). Vyper (`software/vyper.imd`) is single
+  `msdos-2.00.imd` is MS-DOS 2.00 (VER says so). Lumena and Designer are
+  copy protected : they read cylinder 40, which no dump has ; `software/` has
+  them patched, the originals in `software/old/`. Vyper (`software/vyper.imd`) is single
   sided, 36 cylinders, and its first track has ten sectors, numbered 1-9 and 12
   (copy protection, it seems).
 - The emulator reads the IMD files as they are (`disk.c`): each track a list of

@@ -37,7 +37,10 @@
 //          bit 13      IBM (CGA) layout : even lines at 0, odd lines at 2000h, 80 bytes each
 //          bit 11      400 lines, interlaced : each field draws every other line, the
 //                      even field the even lines
-//          bits 10-9   Bits a pixel : 0 4, 1 2, 2 1
+//          bits 10-9   Pixels a byte, as a power of 2 (MAME) : so bits a pixel are, 320
+//                      across, 0 4, 1 2, 2 1 ; 640 across, 0 2, 1 1. A native line is
+//                      160 bytes shifted right by it. (The IBM layout is 2 bits 320
+//                      across, 1 bit 640 across, whatever these say.)
 //          bit 8       320 pixels across (else 640)
 //
 //      The palette entries each pixel value uses (MAME) : 4 bits all 16 ; 2 bits 0 1 4 5
@@ -112,6 +115,18 @@ static inline uint16_t _VIDSwap(uint16_t w) {
 // *******************************************************************************************
 
 /**
+ * @brief      Bits a pixel in a mode (control bits 13, 10-9, 8).
+ */
+static int _VIDBits(uint16_t mode) {
+    bool large = (mode & CONTROL_LARGE) != 0;
+    if (mode & CONTROL_IBM) return large ? 2 : 1;
+    int code = (mode >> 9) & 3;
+    if (code == 3) code = 2;                                                        // (Not known : as 2.)
+    int bits = (large ? 4 : 2) >> code;
+    return bits ? bits : 1;                                                         // (640 across, code 2 : as 1.)
+}
+
+/**
  * @brief      The video RAM address and picture line of the interrupt position, from
  *             register 2 and the mode (MAME's reckoning) : x in bits 15-8, y in 7-0, both
  *             counted back from the bottom right.
@@ -172,7 +187,7 @@ void VIDWrite(uint16_t port,uint16_t data) {
         if ((control ^ data) & 0xFF00) {                                            // A new mode (or frame buffer).
             LOG("Display : %s, %d x %d, %d bits a pixel, frame buffer %d (%04X)",
                 (data & CONTROL_IBM) ? "IBM layout" : "native",(data & CONTROL_LARGE) ? 320 : 640,
-                (data & CONTROL_INTERLACE) ? 400 : 200,4 >> ((data >> 9) & 3),(data & CONTROL_BANK) ? 2 : 1,data);
+                (data & CONTROL_INTERLACE) ? 400 : 200,_VIDBits(data),(data & CONTROL_BANK) ? 2 : 1,data);
             stamp++;
         }
         control = data;
@@ -259,8 +274,7 @@ static void _VIDDrawPictureLine(int n) {
     bool large = (control & CONTROL_LARGE) != 0;
     bool ibm = (control & CONTROL_IBM) != 0;
     bool interlace = (control & CONTROL_INTERLACE) != 0 && !ibm;
-    int bppCode = (control >> 9) & 3;
-    int bits = (bppCode == 0) ? 4 : (bppCode == 1) ? 2 : 1;
+    int bits = _VIDBits(control);
     int pixels = large ? 320 : 640;
     const uint8_t *map = (bits == 4) ? map4 : (bits == 2) ? (large ? map2Large : map2Small) :
                          ((large && !ibm) ? map1Large : map1Small);
@@ -279,7 +293,6 @@ static void _VIDDrawPictureLine(int n) {
         if (rows == 0) return;
     }
     int bytes = pixels * bits / 8;                                                  // The line's bytes : as last drawn ?
-    if (bytes > SHADOW_BYTES) bytes = SHADOW_BYTES;                                 // (640 x 4 bits, which won't fit.)
     uint8_t current[SHADOW_BYTES];
     for (int i = 0;i < bytes;i++) current[i] = vram[(address + i) & 0x7FFF];
     uint32_t lineStamp = stamp * 2;                                                 // (Interlaced : each field its own.)
@@ -290,11 +303,7 @@ static void _VIDDrawPictureLine(int n) {
     memcpy(kept,current,bytes);
 
     uint8_t *row = DSPRowBuffer();
-    if (bits == 4 && !large) {                                                      // (640 x 4 bits won't fit : black.)
-        memset(row,0,DSP_STRIDE);
-    } else {
-        _VIDDrawLine(row,current,bits,pixels,map);
-    }
+    _VIDDrawLine(row,current,bits,pixels,map);
     DSPRowOutput(row,0,DSP_STRIDE,y,rows);
 }
 
@@ -334,8 +343,17 @@ void VIDEndOfLine(int line,int next) {
 }
 
 /**
+ * @brief      Draw every line, and the rows above and below, again (the menu has been
+ *             over them).
+ */
+void VIDRedraw(void) {
+    stamp++;
+    borderDrawn = -1;
+}
+
+/**
  * @brief      Start : the video RAM to read, and the registers as at power on (all 0 :
- *             the first frame buffer, 640 x 4 bits, which shows black).
+ *             the first frame buffer, 640 x 200, 2 bits a pixel).
  */
 void VIDReset(uint8_t *videoRAM) {
     vram = videoRAM;

@@ -92,7 +92,9 @@ static int _SUPLineCycles(int64_t *owed,int64_t hz);
 //
 static const uint8_t keyMatrix[ROWS][COLUMNS] = {
     { KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,0 },
-    { KEY_F9,KEY_F10,KEY_RIGHTALT,KEY_PAUSE,KEY_F11,KEY_F12,KEY_ESC,KEY_1,0 },     // START, PAUSE, SYS CONFIG, RESET
+    { KEY_F9,KEY_NUMLOCK,KEY_RIGHTALT,KEY_PAUSE,KEY_F11,KEY_F12,KEY_ESC,KEY_1,0 }, // F10 (on Num Lock : F10 is the
+                                                                                    // debugger's), START, PAUSE, SYS
+                                                                                    // CONFIG, RESET (F12, with ALT)
     { KEY_F1,KEY_F2,KEY_F3,KEY_F4,KEY_F5,KEY_F6,KEY_F7,KEY_F8,0 },
     { KEY_0,KEY_MINUS,KEY_EQUAL,KEY_GRAVE,KEY_BACKSLASH,KEY_INSERT,KEY_PAGEUP,KEY_RIGHTCTRL,0 },   // ... BREAK
     { KEY_TAB,KEY_Q,KEY_W,KEY_E,KEY_R,KEY_T,KEY_Y,KEY_U,0 },
@@ -113,7 +115,10 @@ void SUPUpdateKeys(void) {
         uint16_t columns = 0x1FF;
         for (int c = 0;c < COLUMNS;c++) {
             uint8_t key = keyMatrix[r][c];
-            bool down = (key != 0) && (KBDIsUSBKeyDown(key) || key == typedKey || key == typedShift);
+            bool real = KBDIsUSBKeyDown(key);
+            if (key == KEY_F12 && MENUOwnsF12()) real = false;                      // (F12 alone is the menu ; RESET
+                                                                                    // only with ALT.)
+            bool down = (key != 0) && (real || key == typedKey || key == typedShift);
             if (down) columns &= ~(1 << c);
         }
         rowKeys[r] = columns;

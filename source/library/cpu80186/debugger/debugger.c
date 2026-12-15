@@ -14,14 +14,13 @@
 //
 //      Running, the machine runs at full speed (DBGMachineRun). The breakpoint and the step
 //      over address are put in cpu86.breakAddress[], and CPU86_LINE_BREAK set, so the
-//      80186 stops before an instruction at either (cpu86.breakHit). F6 is checked between
+//      80186 stops before an instruction at either (cpu86.breakHit). F10 is checked between
 //      calls of DBGExecute(), so once a frame.
 //
-//      It starts off : the function keys do nothing (so a program can have them) until it
-//      is turned on, by the Windows key (either), or by CTRL, SHIFT and ALT (either of each)
-//      held down together (the PC's desktop may keep the Windows key for itself), with a
-//      short 220Hz beep. It stays on until the board is reset. While stopped, DBGExecute()
-//      waits here (keeping the display, USB and keys going) until it is told to step or run.
+//      It is always on : while running, only F10 does anything (it stops the program), so a
+//      program has the other keys (the Mindset's own F10 is on Num Lock). While stopped,
+//      DBGExecute() waits here (keeping the display, USB and keys going) until it is told
+//      to step or run ; F1 (reset), F2, F5, F7, F8, F9, TAB and the hex digits work then.
 //
 
 #include "common_module.h"
@@ -39,7 +38,7 @@ DEBUGGERSTATE dbg = {
 };
 
 static bool startStopped = false,started = false;
-static bool enabled = false;                                                        // The function keys work.
+static bool enabled = true;                                                         // (Always : DBGEnable() is kept.)
 static bool stepRequest = false,resetRequest = false,runRequest = false;
 static uint32_t lastKeyCheck,lastDraw;
 
@@ -52,13 +51,9 @@ void DBGStartStopped(void) {
 }
 
 /**
- * @brief      Turn the debugger on : F6 stops the program, and the other keys work.
+ * @brief      Turn the debugger on (it always is : F10 stops the program).
  */
 void DBGEnable(void) {
-    if (!enabled) {
-        LOG("80186 debugger on : F6 stops the program.");
-        SNDBeep(220,150);                                                           // A short beep to say so.
-    }
     enabled = true;
 }
 
@@ -191,16 +186,12 @@ static void _DBGKeys(void) {
     for (int i = 0;i < 256;i++) keys[i] = KBDIsUSBKeyDown(i);
     #define PRESSED(k)  (keys[k] && !wasDown[k])
     bool changed = false;
-    if (!enabled) {                                                                 // Off : only the Windows key, or
-        if (keys[KEY_LEFTMETA] || keys[KEY_RIGHTMETA] ||                            // CTRL SHIFT ALT, which turn it on.
-            ((keys[KEY_LEFTCTRL] || keys[KEY_RIGHTCTRL]) &&
-             (keys[KEY_LEFTSHIFT] || keys[KEY_RIGHTSHIFT]) &&
-             (keys[KEY_LEFTALT] || keys[KEY_RIGHTALT]))) DBGEnable();
+    if (!enabled) {
         for (int i = 0;i < 256;i++) wasDown[i] = keys[i];
         return;
     }
-    if (PRESSED(KEY_F1)) resetRequest = true;                                       // F1 : reset
     if (!dbg.running) {
+        if (PRESSED(KEY_F1)) resetRequest = true;                                   // F1 : reset
         for (int i = 0;i < 16;i++) {                                                // Hex digits : into the code address
             if (PRESSED(hexKeys[i])) {                                              // (SSSS:OOOO, as 8 digits), or with
                 if (KBDIsKeyDown(KBD_MODIFIER)) {                                   // SHIFT or CTRL the data address.
@@ -228,7 +219,7 @@ static void _DBGKeys(void) {
         bool showing = !keys[KEY_TAB];                                              // TAB held : the display.
         if (showing != dbg.showing) { dbg.showing = showing;changed = true; }
     } else {
-        if (PRESSED(KEY_F6)) _DBGStop();                                            // F6 : stop
+        if (PRESSED(KEY_F10)) _DBGStop();                                           // F10 : stop
     }
     for (int i = 0;i < 256;i++) wasDown[i] = keys[i];
     if (changed) _DBGRedraw();
