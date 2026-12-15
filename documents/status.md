@@ -26,7 +26,7 @@ Last updated: 15th December 2026, after stage 16.
 | 13 | `dosdisk.py`, and `control.py`'s DOS disks and `run`; the README, install, getting started and limits documents | `d447cd9` |
 | 14 | Cartridges : ROM, RAM and both; `makecart.py` | `0a9d5d4` |
 | 15 | Hard disks : directories of the storage as drives C to F, through a trap in a patched BIOS | `fd2e686` |
-| 16 | The supervisory and keyboard processors by function (`-realroms` runs their ROMs); the board's internal RAM sorted out | |
+| 16 | The supervisory and keyboard processors by function (`-realroms` runs their ROMs); the board's internal RAM sorted out | `a8c5c82` |
 
 ### Stage 1 in detail
 
