@@ -1,0 +1,148 @@
+# VisiOn on the Mindset : the plan for stage 17
+
+This is stage 17 of `plan.md`, planned here as it is a project in its own right : a program
+for the Mindset, not part of the emulator. When a step is complete "(done)" goes after its
+title, as in `plan.md`, and `status.md` says where it has got to.
+
+## Goal
+
+Port VisiCorp's VisiOn (the first graphical desktop for the PC, 1983) and its applications
+to the Mindset, so that it starts, its windows and menus work with the Mindset's own mouse,
+and its word processor, spreadsheet and graph applications run :
+
+- from the hard disk (the virtual hard drive, stage 15) ;
+- from floppy disks, with no hard disk at all, so that it can be tried on a Mindset with
+  only its two drives ;
+- and, if it can be made to fit, from a cartridge (stage 14), with the documents on a disk
+  or a RAM cartridge.
+
+The applications are redesigned so that they start from any of these.
+
+## Sources
+
+- The SDK : https://git.sr.ht/~nkali/vision-sdk : its notes on how VisiOn works
+  (`note/index.md`, and the `braindump`), and its tools.
+- The sample application it links to : https://git.sr.ht/~nkali/vision-homebrew-test-app.
+- The Mindset's BIOS and the developer's guide (`documents`), for the display, the GCP and
+  the mouse (INT EEH, AH=1FH).
+
+## Rules
+
+The rules of `plan.md` hold, with these for this stage :
+
+- **Decided** : the SDK's MIT licensed code may be used, its licence kept beside it (an
+  exception to the rule that no code is copied except from /aux/claude). Nothing else is
+  copied.
+- **VisiOn is software** : it might run on a real Mindset, so it uses only what one has (its
+  BIOS, its display, its mouse, its drives), with no traps to the emulator in VisiOn or its
+  drivers. Disks are reached through DOS, so they can be whatever the machine has.
+- **Comment heavily**, as for the emulator.
+- **Copyright** : VisiOn itself is still somebody's copyright (the SDK's licence says so ;
+  the SDK's own files are MIT). Its disks, and any patched copies, don't go in the
+  repository without a decision on that. What goes in is what is written here : the tools,
+  the drivers, the patches as programs that apply them, and the documents.
+
+## Layout
+
+Everything is in `vision/`, off the repository's root :
+
+```
+vision/
+  README.md               what is here, how to build it, how to install VisiOn with it
+  LICENSE-vision-sdk      the SDK's MIT licence, for any of its code used here
+  tools/                  building and installing : the patcher, the disk and cartridge makers
+  drivers/                the Mindset's mouse and display drivers for VisiOn
+  apps/                   the redesigned applications' changes
+  cartridge/              the cartridge version
+```
+
+`documents/vision.md` documents VisiOn's API : the calls an application makes, the files it
+is made of, and how it is installed, from the SDK's notes and what is found here.
+
+## What is known, and what is to find out
+
+- What VisiOn wants, from the SDK's notes : an IBM PC XT with a hard disk, a 640 x 200
+  display, and a Mouse Systems mouse on COM1, by interrupts (IRQ4).
+- How much memory it needs : the Mindset has 256K.
+- Whether it goes through DOS for the hard disk, as it must to use a virtual one, and for
+  floppies.
+- The display : whether it writes to B8000 as a CGA's, or uses the ports as well, which the
+  IBM trap (stage 8) would have to catch. Its drawing could then use the GCP.
+- It is known not to run on an IBM PC AT or in most emulators, so expect it to depend on the
+  PC's hardware and timing.
+- Its disks are encrypted and copy protected.
+- How big it is : it loads and drops pieces of its programs as it runs, so those might be
+  read from floppies one at a time, or from a cartridge in place of the disk.
+
+## Steps
+
+### 1. Reading it
+
+Get VisiOn's disks, and with the SDK's tools take them apart : the files, their formats,
+what is encrypted and how it is installed. Write `documents/vision.md` from that and the
+SDK's notes. Add up its files' sizes, for the floppy and cartridge versions.
+
+- Done when: the files are listed and understood well enough to say what each is for, and
+  how big the parts that must be in memory at once are.
+
+### 2. Installing it on the hard disk
+
+Install it on the virtual hard drive as it would be on an XT, by its own installer if
+that runs, or by the tools if it doesn't. Run it on the emulator's IBM trap to see how far
+it gets, and log what it does to the hardware : the display, the serial port, the timer,
+the disk.
+
+- Done when: what it needs of the hardware is known, and written in `documents/vision.md`.
+
+### 3. The display
+
+Make it draw on the Mindset : either as a CGA's 640 x 200 through the IBM trap (the quick
+way, emulator only) or, for a real Mindset, with a driver that draws in the Mindset's own
+640 x 200 mode, by the GCP where that is faster.
+
+- Done when: its screen appears, the same as on an XT, through the driver.
+
+### 4. The mouse
+
+Replace VisiOn's Mouse Systems driver with one that asks the Mindset's BIOS for the mouse
+(INT EEH, AH=1FH), so that a real Mindset's mouse works. (A serial module, stage 18, with a
+Mouse Systems mouse on it, would also do, but only on the emulator.)
+
+- Done when: the pointer follows the mouse and the buttons choose from menus.
+
+### 5. The applications from the hard disk
+
+The word processor, the spreadsheet and the graph application, redesigned where they need
+it (memory, the display) so that they start from the hard disk.
+
+- Done when: each starts, works, saves and loads its documents.
+
+### 6. From floppies
+
+A set of floppy disks that starts VisiOn with no hard disk, as far as two 360K drives allow,
+the pieces it loads as it runs read from them.
+
+- Done when: VisiOn and at least one application run from floppies alone.
+
+### 7. The cartridge version (if it fits)
+
+VisiOn, with the rest that fits, on a cartridge (two slots, 128K each, 256K in all), its
+pieces read from the cartridge in place of a disk, the documents on a disk or a RAM
+cartridge.
+
+- Done when: it starts from the cartridge, or it is written down why it can't.
+
+### 8. On the board
+
+Check it all on the ESP32-P4 board, and its speed there.
+
+- Done when: it runs on the board as on the PC, and `status.md` says how fast.
+
+## Risks
+
+- **The copy protection and encryption** may need more than the SDK's tools do.
+- **Memory** : 256K may be too little for VisiOn and an application together.
+- **Timing** : that it fails on an AT suggests it counts on an XT's speed or hardware ; the
+  Mindset's 80186 is neither.
+- **Size** : the floppy and cartridge versions may not fit, in which case they are left out
+  and that is written down.

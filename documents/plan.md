@@ -370,50 +370,9 @@ line between them is no longer needed, and the only interface left is the
 
 ### 17. VisiOn and its applications
 
-Port VisiCorp's VisiOn (the first graphical desktop for the PC, 1983) and its applications
-to the Mindset, using https://git.sr.ht/~nkali/vision-sdk : its notes on how VisiOn works
-(`note/index.md`, and the `braindump`), and the tools and sample application it links to
-(https://git.sr.ht/~nkali/vision-homebrew-test-app).
-
-The applications are to be redesigned so that they can be started from the hard disk, and if
-possible there is to be a cartridge version too, with the operating system and the rest on a
-cartridge. Running from floppy disks is still to work as well (as VisiOn first did, from a
-hard disk it installed to : here a set of floppies that starts it with no hard disk at all,
-if it fits), so that it can be tried on a Mindset with only its two drives.
-
-Its work goes in a directory of its own, `vision`, off the repository's root (not in
-`source`, as it is a program for the Mindset rather than part of the emulator) : the tools,
-the redesigned applications, the mouse driver and the cartridge version, with the SDK's
-licence beside any of its code.
-
-VisiOn's API is to be documented, in `documents` : the calls an application makes, the files it
-is made of, and how it is installed, from the SDK's notes and what is found here.
-
-- The cartridge version : the two slots have 128K each, 256K in all (stage 14). Add up VisiOn's
-  own files first, to see what fits : it loads and drops pieces of its programs as it runs, so
-  they might be read from the cartridge in place of the disk, with the documents on the hard
-  disk or a RAM cartridge.
-
-- What VisiOn wants, from those notes : an IBM PC XT with a hard disk, a 640 x 200 display,
-  and a Mouse Systems mouse on COM1, by interrupts (IRQ4). Find out how much memory it
-  needs : the Mindset has 256K.
-- It needs the hard drive first (stage 15) : see whether VisiOn goes through DOS for it, as it
-  must to use a virtual one.
-- The display : see whether it writes to B8000 as a CGA's, or uses the ports as well, which
-  the IBM trap (stage 8) would have to catch. Its drawing could then use the GCP.
-- The mouse : either a serial module (stage 18) with a Mouse Systems mouse on it, or
-  VisiOn's mouse driver replaced by one that asks the Mindset's BIOS (INT EEH, AH=1FH).
-  The second is the one to do, as it could run on a real Mindset with its own mouse.
-- It is known not to run on an IBM PC AT or in most emulators, so expect it to depend on the
-  PC's hardware and timing.
-- Its disks are encrypted and copy protected. VisiOn itself is still somebody's copyright
-  (the SDK's licence says so ; the SDK's own files are MIT), so its disks and any patched
-  copies don't go in the repository without a decision on that.
-- **Decided** : the SDK's MIT licensed code may be used for this stage, its licence kept (an
-  exception to the rule that no code is copied except from /aux/claude).
-- Done when: VisiOn starts, its windows and menus work with the mouse, and its word
-  processor, spreadsheet and graph applications run, from the hard disk and from floppies
-  (and from a cartridge, if that can be made to fit).
+Port VisiCorp's VisiOn and its word processor, spreadsheet and graph applications to the
+Mindset, to run from the hard disk, from floppies and, if it fits, from a cartridge, with its
+work in `vision/` off the repository's root. It has its own plan : `plangui.md`.
 
 ### 18. Extras (optional)
 
