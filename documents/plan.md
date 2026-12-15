@@ -390,8 +390,9 @@ with a plan of its own if it needs one.
   (`vision/drivers/mouse.s`) does ; if its screen driver has the mouse code in it, for
   particular mice, that is patched, or a Mindset driver written.
 - Then, if worth it : a screen driver of the Mindset's own (its 640 x 400 mode, or the
-  GCP). GEM's source was later released (FreeGEM, GPL) : a reference for how its drivers
-  work only, no code copied.
+  GCP). GEM's source was later released (FreeGEM, GPL) : code may be copied from it (the
+  user's word, an exception to copying from /aux/claude only), kept with its licence
+  beside it, and the parts copied said so in their banners.
 - Done when: the Desktop starts from floppies, the mouse and keyboard work, and at least
   one application runs, saves and loads.
 

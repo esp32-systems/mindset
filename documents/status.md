@@ -477,7 +477,8 @@ python3 source/scripts/tracecompare.py compare mame.txt ours.txt
 ## Ways of working (the user's)
 
 - **No code copied** from anywhere but `/aux/claude` (chiefly the c65-emulator).
-  MAME and the manuals are references for behaviour only.
+  MAME and the manuals are references for behaviour only. The one exception : FreeGEM
+  (GPL), for stage 18, with its licence kept beside what is copied.
 - **Comment all code heavily** : the banner on every file, a comment on every
   function, every structure field, every line whose purpose is not plain.
 - **No demos and no test programs**, to begin with. Check with the Mindset's own
