@@ -20,7 +20,7 @@ Last updated: 15th December 2026, after stage 11 (done before stage 10).
 | 7 | Floppy disks : the 8272, IMD disks, MS-DOS boots and writes; the F12 disk menu; control.py | `3f4a092`, `5dce0b2` |
 | 8 | The IBM trap : ports 0000-7FFF caught for the BIOS; GW-BASIC and 4-Point Graphics patched | `f8b49b6` |
 | 9 | Sound : the sound processor by function, and the stereo module; `-wav` | `9b2d7cd` |
-| 11 | The real time clock : the PC's time, or NTP on the board; the settings in `mindset.cfg` | this one |
+| 11 | The real time clock : the PC's time, or NTP on the board; the settings in `mindset.cfg` | `0a482b4` |
 
 ### Stage 1 in detail
 
