@@ -378,8 +378,8 @@ to the Mindset, using https://git.sr.ht/~nkali/vision-sdk : its notes on how Vis
 - Its disks are encrypted and copy protected. VisiOn itself is still somebody's copyright
   (the SDK's licence says so ; the SDK's own files are MIT), so its disks and any patched
   copies don't go in the repository without a decision on that.
-- **To decide** : the rule so far is that no code is copied except from /aux/claude. This
-  stage would use the SDK's, with its licence kept.
+- **Decided** : the SDK's MIT licensed code may be used for this stage, its licence kept (an
+  exception to the rule that no code is copied except from /aux/claude).
 - Done when: VisiOn starts, its windows and menus work with the mouse, and its word
   processor, spreadsheet and graph applications run.
 
