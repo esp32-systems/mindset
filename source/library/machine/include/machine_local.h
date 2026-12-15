@@ -72,6 +72,13 @@ uint16_t TRPPortRead(uint16_t port);
 void TRPPortWrite(uint16_t port,uint16_t data);
 
 //
+//      What is remembered while the machine is off (settings.c), in the 8042's RAM.
+//
+void SETRestore(uint8_t *ram);                                                      // The 8042 has reset : put it all back.
+bool SETUpdate(uint8_t *ram);                                                       // Once a frame ; true : reset the machine.
+bool SUPUpdateSettings(void);
+
+//
 //      The sound : the synthesiser itself (csp.c), and the two of them (the main board's and
 //      the stereo module's) on the bus and playing (audio.c).
 //

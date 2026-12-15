@@ -344,33 +344,37 @@ void SUPInitialise(const MCHROMS *roms) {
 }
 
 //
-//      The SYS CONFIG screen's settings, in the 8042's RAM. (The real one is always powered,
-//      so it keeps them while the machine is off.) Its program starts by filling them with
-//      01, which tells the BIOS that they were lost ; it then uses a television.
+//      The 8042 keeps the time and the settings (settings.c). The real one is always powered,
+//      so it has them when the machine is turned on ; here its program starts each time, and
+//      fills them with 01.
 //
-#define SETTINGS_RAM        (0x3D)                                                  // Bit 5 valid, bit 4 a television (F800:5A0E),
-#define POSITION_RAM        (0x3E)                                                  // and the screen's position.
-#define SETTINGS_LOST       (0x01)
-#define SETTINGS_DEFAULT    (0x24)                                                  // What SYS CONFIG stores for a monitor,
-#define POSITION_DEFAULT    (0x6D)                                                  // and for the position as it starts.
+#define FIRST_FILLED        (0x20)                                                  // What it fills, and with what (04C),
+#define LAST_FILLED         (0x3F)
+#define FILLED              (0x01)
 #define START_CYCLES        (20000)                                                 // Far more than it takes to get there.
 
 /**
- * @brief      Start with an RGB monitor chosen : run the 8042 until it has filled its settings
- *             with 01, then put these there, as if they had been kept. (Until stage 11 keeps
- *             them in a file.)
+ * @brief      Run the 8042 until it has filled its RAM, then put back what it should have kept.
  */
-static void _SUPDefaultSettings(void) {
-    supervisor.ram[SETTINGS_RAM] = supervisor.ram[POSITION_RAM] = 0;
+static void _SUPRestore(void) {
+    memset(supervisor.ram + FIRST_FILLED,0,LAST_FILLED - FIRST_FILLED + 1);
     for (int i = 0;i < START_CYCLES;i++) {
         MCS48Execute(&supervisor,1);
-        if (supervisor.ram[SETTINGS_RAM] == SETTINGS_LOST && supervisor.ram[POSITION_RAM] == SETTINGS_LOST) {
-            supervisor.ram[SETTINGS_RAM] = SETTINGS_DEFAULT;
-            supervisor.ram[POSITION_RAM] = POSITION_DEFAULT;
+        if (supervisor.ram[LAST_FILLED] == FILLED) {                                // (It goes upwards.)
+            SETRestore(supervisor.ram);
             return;
         }
     }
-    LOG("The supervisory 8042 didn't start : no default settings");
+    LOG("The supervisory 8042 didn't start : no settings or time");
+}
+
+/**
+ * @brief      Once a frame : the time and the settings.
+ *
+ * @return     true if the machine must be reset (SHIFT was held at power up).
+ */
+bool SUPUpdateSettings(void) {
+    return SETUpdate(supervisor.ram);
 }
 
 /**
@@ -386,5 +390,5 @@ void SUPReset(void) {
     edgeCount = 0;
     gcpInterrupt = false;
     P186SetInput(3,false);
-    _SUPDefaultSettings();
+    _SUPRestore();
 }

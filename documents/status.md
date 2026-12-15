@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 9.
+Last updated: 15th December 2026, after stage 11 (done before stage 10).
 
 ## Done
 
@@ -20,6 +20,7 @@ Last updated: 15th December 2026, after stage 9.
 | 7 | Floppy disks : the 8272, IMD disks, MS-DOS boots and writes; the F12 disk menu; control.py | `3f4a092`, `5dce0b2` |
 | 8 | The IBM trap : ports 0000-7FFF caught for the BIOS; GW-BASIC and 4-Point Graphics patched | `f8b49b6` |
 | 9 | Sound : the sound processor by function, and the stereo module; `-wav` | `9b2d7cd` |
+| 11 | The real time clock : the PC's time, or NTP on the board; the settings in `mindset.cfg` | this one |
 
 ### Stage 1 in detail
 
@@ -309,6 +310,30 @@ Last updated: 15th December 2026, after stage 9.
   and the diagnostics still start ; Designer was not tried again.
 - `-wav <file>` records the sound, with `-headless` too.
 
+### Stage 11 in detail
+
+- `source/library/machine/src/settings.c` : what the supervisory 8042 remembers while the
+  machine is off. Its RAM is filled in after its program starts (`_SUPRestore`), and looked
+  at once a frame for changes, which are saved a second later.
+- `mindset.cfg` : in the storage directory on the PC, in `mindset/` on the board. Text, with
+  comments; made if it isn't there. Also the board's time zone (the UK's to start with) and
+  NTP server (nothing for none). `-noconfig` ignores it.
+- The time : `source/library/clock` (the board : Ethernet, DHCP and SNTP, in a task of its
+  own) and `source/runtime/source/clock` (the PC's clock). `control.py time` shows it, and
+  `control.py time set` sets it from the PC. The Mindset is given it at each reset, and when
+  it first becomes known, but not at the hourly corrections (they would undo a time set in DOS).
+- **The checks** : DATE and TIME are right in MS-DOS 2.00 and 2.11 on the PC, and in 2.00 on
+  the board, which had the time from `pool.ntp.org` about 5 seconds after it started. The
+  settings changed on the SYS CONFIG screen last over a restart (PC). SHIFT at the start
+  ignores the file and leaves it alone (PC, with the key set down by a debugger).
+- **Not tried** : SHIFT held on the board's keyboard; the board with no cable, or one put in
+  later; summer time.
+- **An 80186 mistake found** : a divide error returned to the DIV; it returns to the next
+  instruction (`hardware.md`, The 80186). MS-DOS 2.11 stopped with a black screen for any
+  date from 2005 on. BOUND and undefined opcodes were the same, and are put right too.
+- DOS can't have a date after 2027 : it will then say 1-01-1980, with the right time.
+- `\c` in `-type` is now ALT-SYS CONFIG, which opens the screen.
+
 ## Disassemblies
 
 `documents/disassembly` has straight disassemblies of the four ROMs (the BIOS, and
@@ -320,11 +345,10 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 11**, the real time clock, asked for before stage 10 (the mouse, joystick and
-gamepads).
+**Stage 10**, the mouse, joystick and gamepads.
 
-The supervisory 8042 starts with valid settings, Monitor chosen (`_SUPDefaultSettings`), so
-the BIOS no longer stops at the SYS CONFIG screen : it shows its MINDSET logo, or boots the
+The supervisory 8042 starts with valid settings, Monitor chosen unless `mindset.cfg` says
+otherwise, so the BIOS no longer stops at the SYS CONFIG screen : it shows its MINDSET logo, or boots the
 disk by itself in about 10 seconds.
 
 ## Building and running

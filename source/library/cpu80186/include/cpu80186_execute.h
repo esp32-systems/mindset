@@ -44,8 +44,9 @@
 //          rotates by an immediate, INS, OUTS, ENTER, LEAVE and BOUND.
 //      -   Shift and rotate counts are masked to 5 bits (0-31).
 //      -   Undefined opcodes raise interrupt 6 (the 8086 did something, or nothing).
-//      -   A divide error, an undefined opcode, BOUND and the ESC trap push the address of
-//          the instruction that caused them, not of the next one.
+//      -   The ESC trap pushes the address of the instruction that caused it. (A divide error,
+//          an undefined opcode and BOUND push the address of the next one, as the 8086 does :
+//          the 80C186EB manual, page 2-43, "faults" and "traps". It is the 80286 that changed.)
 //      -   IDIV can give the most negative quotient (-128, -32768) without a divide error.
 //
 // *******************************************************************************************
@@ -479,9 +480,22 @@ static void _CPUInterrupt(uint8_t type) {
 }
 
 /**
+ * @brief      A trap : an interrupt raised by an instruction, which returns to the one after
+ *             it (the 80186's divide error, undefined opcode and BOUND). DOS 2.11 relies on
+ *             this : its clock driver's DIV overflows for any date from 2005 on, the BIOS's
+ *             handler is only an IRET, and returning to the DIV would repeat it for ever.
+ *
+ * @param[in]  type  The interrupt type.
+ */
+static void _CPUTrap(uint8_t type) {
+    _CPUInterrupt(type);
+    _cpuCycles -= 45;                                                               // About what INT takes.
+}
+
+/**
  * @brief      A fault : an interrupt raised by an instruction, which returns to the start
- *             of that instruction (the 80186's divide error, undefined opcode, BOUND and ESC
- *             trap). Any REP and segment prefixes are run again too.
+ *             of that instruction (the 80186's ESC trap, so it can be emulated). Any
+ *             segment prefixes are run again too.
  *
  * @param[in]  type  The interrupt type.
  */
@@ -557,7 +571,7 @@ static void _CPUGroup3(bool word) {
                 uint32_t divisor = _CPUGetRM16();
                 uint32_t dividend = ((uint32_t)_DX << 16) | _AX;
                 if (divisor == 0 || dividend / divisor > 0xFFFF) {                  // Too big, or by 0 : divide error.
-                    _CPUFault(CPU86_INT_DIVIDE);
+                    _CPUTrap(CPU86_INT_DIVIDE);
                     return;
                 }
                 _AX = (uint16_t)(dividend / divisor);_DX = (uint16_t)(dividend % divisor);
@@ -566,7 +580,7 @@ static void _CPUGroup3(bool word) {
                 uint32_t divisor = _CPUGetRM8();
                 uint32_t dividend = _AX;
                 if (divisor == 0 || dividend / divisor > 0xFF) {
-                    _CPUFault(CPU86_INT_DIVIDE);
+                    _CPUTrap(CPU86_INT_DIVIDE);
                     return;
                 }
                 _AL = (uint8_t)(dividend / divisor);_AH = (uint8_t)(dividend % divisor);
@@ -578,10 +592,10 @@ static void _CPUGroup3(bool word) {
             if (word) {                                                             // remainder the dividend's sign.
                 int64_t divisor = (int16_t)_CPUGetRM16();
                 int64_t dividend = (int32_t)(((uint32_t)_DX << 16) | _AX);
-                if (divisor == 0) { _CPUFault(CPU86_INT_DIVIDE);return; }
+                if (divisor == 0) { _CPUTrap(CPU86_INT_DIVIDE);return; }
                 int64_t q = dividend / divisor;                                     // (64 bits : -2^31 / -1 can't overflow.)
                 if (q > 32767 || q < -32768) {                                      // -32768 is allowed on the 80186.
-                    _CPUFault(CPU86_INT_DIVIDE);
+                    _CPUTrap(CPU86_INT_DIVIDE);
                     return;
                 }
                 _AX = (uint16_t)q;_DX = (uint16_t)(dividend % divisor);
@@ -589,10 +603,10 @@ static void _CPUGroup3(bool word) {
             } else {
                 int32_t divisor = (int8_t)_CPUGetRM8();
                 int32_t dividend = (int16_t)_AX;
-                if (divisor == 0) { _CPUFault(CPU86_INT_DIVIDE);return; }
+                if (divisor == 0) { _CPUTrap(CPU86_INT_DIVIDE);return; }
                 int32_t q = dividend / divisor;
                 if (q > 127 || q < -128) {                                          // -128 is allowed on the 80186.
-                    _CPUFault(CPU86_INT_DIVIDE);
+                    _CPUTrap(CPU86_INT_DIVIDE);
                     return;
                 }
                 _AL = (uint8_t)q;_AH = (uint8_t)(dividend % divisor);
@@ -966,12 +980,12 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
                 break;
             case 0x62: {                                                            // BOUND r16,m16&16 : the register, signed,
                 _CPUDecodeModRM();                                                  // must be within the two words in memory
-                if (_cpuMod == 3) { _CPUFault(CPU86_INT_OPCODE);break; }            // (lower then upper), or INT 5.
+                if (_cpuMod == 3) { _CPUTrap(CPU86_INT_OPCODE);break; }            // (lower then upper), or INT 5.
                 int16_t value = (int16_t)_REG16(_cpuReg);
                 int16_t lower = (int16_t)_CPURead16(_cpuEASeg,_cpuEAOff);
                 int16_t upper = (int16_t)_CPURead16(_cpuEASeg,(uint16_t)(_cpuEAOff + 2));
                 if (value < lower || value > upper) {
-                    _CPUFault(CPU86_INT_BOUND);
+                    _CPUTrap(CPU86_INT_BOUND);
                 } else {
                     _cpuCycles -= 34;
                 }
@@ -1105,7 +1119,7 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
                 break;
             case 0x8D:                                                              // LEA r16,m : the offset itself.
                 _CPUDecodeModRM();
-                if (_cpuMod == 3) { _CPUFault(CPU86_INT_OPCODE);break; }            // (A register has no address.)
+                if (_cpuMod == 3) { _CPUTrap(CPU86_INT_OPCODE);break; }            // (A register has no address.)
                 _REG16(_cpuReg) = _cpuEAOff;
                 _cpuCycles -= 6;
                 break;
@@ -1117,7 +1131,7 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
                 break;
             case 0x8F:                                                              // POP rm16 (reg must be 0)
                 _CPUDecodeModRM();
-                if (_cpuReg != 0) { _CPUFault(CPU86_INT_OPCODE);break; }
+                if (_cpuReg != 0) { _CPUTrap(CPU86_INT_OPCODE);break; }
                 {
                     uint16_t v = _CPUPop();                                         // (Popped before the address is
                     _CPUSetRM16(v);                                                 // used : it was worked out before.)
@@ -1262,7 +1276,7 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
             case 0xC4:                                                              // LES r16,m16:16
             case 0xC5:                                                              // LDS r16,m16:16
                 _CPUDecodeModRM();
-                if (_cpuMod == 3) { _CPUFault(CPU86_INT_OPCODE);break; }            // (Must be memory.)
+                if (_cpuMod == 3) { _CPUTrap(CPU86_INT_OPCODE);break; }            // (Must be memory.)
                 _REG16(_cpuReg) = _CPURead16(_cpuEASeg,_cpuEAOff);                  // The offset, then the segment.
                 cpu86.seg[(op == 0xC4) ? CPU86_ES : CPU86_DS] = _CPURead16(_cpuEASeg,(uint16_t)(_cpuEAOff + 2));
                 _cpuCycles -= 18;
@@ -1362,7 +1376,7 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
                 break;
             case 0xD4: {                                                            // AAM imm8 (usually 10) : AL split into
                 uint8_t base = _CPUFetch8();                                        // AH = AL / base, AL = AL % base.
-                if (base == 0) { _CPUFault(CPU86_INT_DIVIDE);break; }
+                if (base == 0) { _CPUTrap(CPU86_INT_DIVIDE);break; }
                 _AH = _AL / base;
                 _AL = _AL % base;
                 _CPUSetSZP(_AL,false);
@@ -1520,7 +1534,7 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
             case 0xFD: _FLAGS |= CPU86_F_DF;_cpuCycles -= 2;break;                  // STD
             case 0xFE:                                                              // Group 4 : INC / DEC rm8
                 _CPUDecodeModRM();
-                if (_cpuReg > 1) { _CPUFault(CPU86_INT_OPCODE);break; }
+                if (_cpuReg > 1) { _CPUTrap(CPU86_INT_OPCODE);break; }
                 _CPUSetRM8(_CPUIncDec(_CPUGetRM8(),_cpuReg == 1,false));
                 _cpuCycles -= _CY(3,15);
                 break;
@@ -1540,7 +1554,7 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
                         break;
                     }
                     case 3: {                                                       // CALL m16:16 (far, indirect)
-                        if (_cpuMod == 3) { _CPUFault(CPU86_INT_OPCODE);break; }
+                        if (_cpuMod == 3) { _CPUTrap(CPU86_INT_OPCODE);break; }
                         uint16_t newIP = _CPURead16(_cpuEASeg,_cpuEAOff);
                         uint16_t newCS = _CPURead16(_cpuEASeg,(uint16_t)(_cpuEAOff + 2));
                         _CPUPush(_CS);
@@ -1554,7 +1568,7 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
                         _cpuCycles -= _CY(11,17);
                         break;
                     case 5: {                                                       // JMP m16:16 (far, indirect)
-                        if (_cpuMod == 3) { _CPUFault(CPU86_INT_OPCODE);break; }
+                        if (_cpuMod == 3) { _CPUTrap(CPU86_INT_OPCODE);break; }
                         uint16_t newIP = _CPURead16(_cpuEASeg,_cpuEAOff);
                         uint16_t newCS = _CPURead16(_cpuEASeg,(uint16_t)(_cpuEAOff + 2));
                         _CS = newCS;_IP = newIP;
@@ -1571,17 +1585,17 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
                         _cpuCycles -= _CY(10,16);
                         break;
                     default:                                                        // (7 is undefined.)
-                        _CPUFault(CPU86_INT_OPCODE);
+                        _CPUTrap(CPU86_INT_OPCODE);
                         break;
                 }
                 break;
 
             // ---------------------------------------------------------------------------
             //      Undefined on the 80186 : 0F (POP CS on the 8086), 63-67, F1. They
-            //      raise interrupt 6, returning to the opcode.
+            //      raise interrupt 6, returning to what follows the opcode.
             // ---------------------------------------------------------------------------
             default:
-                _CPUFault(CPU86_INT_OPCODE);
+                _CPUTrap(CPU86_INT_OPCODE);
                 break;
         }
         if (__builtin_expect(trap,0)) {                                             // Single step : after the instruction

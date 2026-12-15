@@ -55,6 +55,7 @@ const char *DSKName(int drive);                                                 
 void MCHTypeText(const char *text,int delaySeconds);                                // Type, after that much machine time.
 bool MCHIsTyping(void);                                                             // Still typing ?
 void MCHRecordSound(const char *file);                                              // All the sound in a WAV file (PC only).
+void MCHLoadSettings(const char *file);                                             // The config file (settings.c), and the clock.
 bool MENUUpdate(void);                                                              // The menu (F12) : true while open.
 bool MENUOwnsF12(void);                                                             // F12 is the menu's (not ALT-F12).
 void MCHLogIOSummary(void);                                                         // Log the I/O since the last call.

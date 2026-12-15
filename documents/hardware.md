@@ -124,8 +124,14 @@ Beyond the 8086 instruction set, the 80186 has:
   and rotates by an immediate count, INS, OUTS, ENTER, LEAVE, BOUND.
 - Differences: shift counts are masked to 5 bits; an unknown opcode traps
   (interrupt 6); PUSH SP pushes SP as it is after going down (as on the
-  8086; the 80286 changed this); a divide error pushes the address of the
-  failing instruction; IDIV can give the most negative quotient.
+  8086; the 80286 changed this); IDIV can give the most negative quotient.
+- A divide error, BOUND and an undefined opcode are "traps": they return to the
+  instruction after the one that caused them, as on the 8086 (it is the 80286
+  that returns to the instruction itself). Only the ESC trap is a "fault", which
+  returns to the instruction (Intel's 80C186EB manual, page 2-43). It matters:
+  MS-DOS 2.11's clock driver divides by 7 with the number of leap days since
+  1980 left in DX, so from 2005 on the division overflows as it starts. The
+  BIOS's handler is only an IRET.
 - On chip: an interrupt controller, three 16 bit timers (timer 2 can prescale
   the others), two DMA channels, chip select logic, and the relocatable
   peripheral control block (relocation register at offset FEH).
@@ -444,7 +450,7 @@ the module's as right.
   active) *(MAME)*.
 - T0 is the serial line from the keyboard (the 8749's P2 bit 6); T1 is the FDC
   interrupt, inverted *(MAME)*.
-- It keeps the real time clock and runs the SYS CONFIG screen.
+- It keeps the real time clock and the SYS CONFIG screen's settings (below).
 - The keyboard 8749 drives a matrix of 11 rows (P1 bits 0-7, P2 bits 0-2,
   low active) and reads 9 columns (its data bus and T1). P2 bit 7 low reads the
   mouse instead: bit 4 picks the axis, bit 3 the low or high nibble of a
@@ -458,6 +464,45 @@ the module's as right.
   polls T0 for it (JNT0 at 101, 121, ...). The emulator keeps the line's
   changes with where in the scanline they fell (`supervisor.c`).
 - At start up the supervisory 8042 turns the red LED on.
+
+### The clock and the settings
+
+The supervisory 8042 stays powered while the Mindset is plugged in, and keeps these
+in its RAM. The host reads and writes them with commands 80H up (the RAM address is
+the command + 20H, and 7 bits), and programs with INT EEH. Read from the 8042's ROM
+(003D-01DE) and the BIOS (F800:11D0-1330); all are plain binary, not BCD.
+
+| RAM | What | Command | INT EEH, AH = |
+| --- | --- | --- | --- |
+| 20 | Flags: bit 1 wake-up on, bit 2 alarm on | 80 | 08 read, 09 write |
+| 21 | 0 if the time is right, 1 if it was lost ("Power Fail") | 81 | 0A write, 0B read |
+| 22, 23, 24 | Seconds, minutes, hours (0-23) | 82 | 0C read, 0D write (BL, BH, CL) |
+| 25 | Day of the week, 1 (Sunday) to 7 | 85 | 0E read, 0F write (BL) |
+| 26, 27, 28 | Day (1-31), month (1-12), year | 86 | the same (BH, CL, CH) |
+| 29, 2A, 2B | The alarm's seconds, minutes, hours | 89 | 10, 11; 12 sets its routine |
+| 2C | The key | 8C | |
+| 3D | Settings: bit 5 valid, bit 6 beeper on, bit 4 television (not a monitor), bits 3-2 cartridge 2's place in the load order (0-2), bits 1-0 cartridge 1's; the disk has the one left | 9D | |
+| 3E | The screen's position (6D to start with) | 9E | |
+
+- When it starts, the 8042's program fills 20-3F with 01 (004C). With bit 5 of 3D
+  clear, the BIOS stops at the SYS CONFIG screen; with it set, it shows the
+  MINDSET logo, or starts the disk. ALT-SYS CONFIG shows the screen at any time.
+- **The year** is from 1900: DOS's clock driver takes 80 to 127 and adds 1900, and
+  uses 1 January 1980 for anything else. So 2026 is 126, and the last year DOS
+  can have is 2027. (The SYS CONFIG screen shows its last two digits.) The time
+  of day is right in any year.
+- MS-DOS 2.11 writes the date back as it starts. From 2005 on the weekday it
+  writes is wrong (its division overflows: see The 80186), so the SYS CONFIG screen
+  then shows rubbish for the day. DOS works out its own weekday.
+- The emulator puts the time and the settings back each time the 8042 starts
+  (`settings.c`). The settings are in a text file, `mindset.cfg`.
+
+### The board's Ethernet
+
+Not the Mindset's: the Olimex board's, used to get the time. An IP101 at address 1
+on the management bus (MDC 31, MDIO 52), reset GPIO 51, its 50MHz clock in on
+GPIO 50, and the ESP32-P4's usual RMII pins: TX_EN 49, TXD 34 and 35, CRS_DV 28,
+RXD 29 and 30.
 - The emulator's keys : the Mindset's RESET is F12 (but F12 alone opens the
   emulator's disk menu, so only ALT-F12, ALT-RESET, reaches the Mindset), and
   its F10 is Num Lock (the PC's F10 stops in the debugger).

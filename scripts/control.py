@@ -284,7 +284,7 @@ def Main():
   umount [drive]                take the disk out (written back first if it has changed)
   disks                         show what is in each drive
 
-  type <text>                   type text : \\n is RETURN, \\c SYS CONFIG, \\r ALT-RESET,
+  type <text>                   type text : \\n is RETURN, \\c ALT-SYS CONFIG, \\r ALT-RESET,
                                 \\p a second's pause
   shot [local]                  the display, as a PPM file (default shot.ppm)
   regs                          show the 80186's registers
@@ -292,6 +292,8 @@ def Main():
   poke <address> <byte> ...     change memory (RAM only)
   reset                         reset the Mindset (the disks stay in)
   pause / resume                stop and start the Mindset
+  time [set]                    show the emulator's clock, or set it (and the Mindset's) from
+                                this computer's
 
 numbers are hex ($ or 0x may go before them, # for decimal).""")
     parser.add_argument("--port",help = "the board's port (default {0}), or tcp:host:port".format(DEFAULT_PORT))
@@ -397,6 +399,12 @@ def Run(c,words):
         c.link.Command("MEMWRITE","{0:X}".format(Number(words[0])),Hex(data))
     elif command == "reset":
         c.link.Command("RESET")
+    elif command == "time":
+        Need(words,0,1,"time [set]")
+        if words and words[0].lower() != "set":
+            raise ControlError("usage : time [set]")
+        reply = c.link.Command(*(["TIME","{0:X}".format(int(time.time()))] if words else ["TIME"])).split()
+        print("{0}-{1}-{2} {3}:{4}:{5}".format(*reply) if len(reply) == 6 else "The time isn't known")
     elif command == "pause":
         c.link.Command("PAUSE")
     elif command == "resume":

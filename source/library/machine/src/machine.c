@@ -312,7 +312,7 @@ static uint8_t _MCHKeyFor(char c,uint8_t *modifier) {
     if (c >= '1' && c <= '9') return KEY_1 + (c - '1');
     if (c == '0') return KEY_0;
     if (c == '\n') return KEY_ENTER;
-    if (c == TYPE_SYS_CONFIG) return KEY_F11;                                       // (SYS CONFIG is on F11.)
+    if (c == TYPE_SYS_CONFIG) { *modifier = KEY_LEFTALT;return KEY_F11; }           // (ALT-SYS CONFIG : SYS CONFIG is on F11.)
     if (c == TYPE_ALT_RESET) {                                                      // (RESET is on F12.)
         *modifier = KEY_LEFTALT;
         return KEY_F12;
@@ -377,6 +377,7 @@ void MCHRunFrame(void) {
     _MCHTypeUpdate();
     DSKUpdate();                                                                    // Disks written : saved after a while.
     SUPUpdateKeys();                                                                // The keyboard, once a frame.
+    if (SUPUpdateSettings()) MCHReset();                                            // The settings and the time.
     #ifdef CPU_DEBUGGER
     DBGExecute(MCH_CYCLES_PER_FRAME);
     #else

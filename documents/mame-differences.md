@@ -29,6 +29,7 @@ as stages are done.
 | GCP global mode 0501 | Nothing | Nothing (the same; what it is isn't known) |
 | The GCP's interrupt | None (0005 and 0101 only; 0007 and 0103 do nothing) | Global mode bit 1 : when done, INT3 and the 8042's P1 bit 7 low, until port 8340 is written. 0007 / 0103 transfer too. |
 | The 80186's instruction timings | MAME's | Intel's data sheet : the BIOS's CPU timing loop (F800:00D5) ends 2 passes in 10,300 later here (0.02%). One of the two has an instruction's cycles wrong. |
+| The clock and settings at the start | (MAME's 8042, starting as its ROM does) | Put in the supervisory 8042's RAM once its program has started : the host's time, with the year from 1900 (126 for 2026, as DOS wants), and the settings from `mindset.cfg`. |
 | The sound 8042 | Runs its ROM | Does what the ROM does (`csp.c`), without running it. Its output is the average of the voices over each loop, with any steady level taken off. |
 | How long a GCP transfer takes | No time | 10 cycles of the 80186 a word, fitted to a video of a real Mindset (`hardware.md`) ; the TEST pin (WAIT) is its busy line. |
 | An RGB monitor | Not there : when the BIOS is set to a monitor, the colours are wrong | Its 16 colours, when the BIOS is set to one. |

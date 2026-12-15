@@ -16,6 +16,7 @@
 //          -seconds <n>     Stop after n seconds of machine time
 //          -screenshot <f>  Then save the display as a PPM file
 //          -wav <file>      Record the sound
+//          -noconfig        Don't read (or write) mindset.cfg, the settings
 //          -trace <count>   The first instructions, in MAME's trace layout, to compare,
 //                           then stop
 //          -replay <file>   MAME's IN values, for that comparison
@@ -46,6 +47,11 @@ extern const uint32_t biosRom_size,supervisorRom_size,keyboardRom_size;         
 #define FRAME_US        (1000000 / MCH_FRAMES_PER_SECOND)                           // A frame, in microseconds
 #define DSK_DRIVES_OPTION (2)                                                       // -disk0, -disk1
 #define BOARD_DISK      "mindset/disk0.imd"                                         // The board's drive 0, on the SD card.
+#ifdef RUNTIME
+#define CONFIG_FILE     "mindset.cfg"                                               // The settings : in the storage directory,
+#else
+#define CONFIG_FILE     "mindset/mindset.cfg"                                       // or with the board's disks.
+#endif
 #define REPORT_FRAMES   (MCH_FRAMES_PER_SECOND * 5)                                 // Logged every five seconds
 
 /**
@@ -146,7 +152,7 @@ int MAINPROGRAM(void) {
     DSPInitialise();                                                                // The HDMI display (or window), all black.
     HIDInitialise();                                                                // The USB keyboard, mouse and gamepads.
     STGInitialise();                                                                // The storage : the SD card (or a directory).
-    LOG("Mindset emulator : stage 9, sound (%s)",COMPlatformName());
+    LOG("Mindset emulator : stage 11, the clock (%s)",COMPlatformName());
 
     #ifdef RUNTIME
     const char *listing = _Option("-listing");                                      // -listing : the disassemblies, and stop.
@@ -167,6 +173,7 @@ int MAINPROGRAM(void) {
     if (wave != NULL) MCHRecordSound(wave);
     const char *replay = _Option("-replay");
     if (replay != NULL) MCHSetReplay(replay);
+    MCHLoadSettings(_Flag("-noconfig") ? NULL : CONFIG_FILE);                       // The settings, and the clock.
     MCHReset();                                                                     // CS:IP = FFFF:0000
     _InsertDisks();
     const char *type = _Option("-type");

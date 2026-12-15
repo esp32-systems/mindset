@@ -248,7 +248,7 @@ Each stage ends with something that can be seen working.
   gamepad (or the numeric keypad) as the joystick.
 - Done when: Lumena and Designer can be drawn in with the mouse.
 
-### 11. The real time clock
+### 11. The real time clock (done)
 
 - The supervisory 8042 keeps the clock, and its ROM is already run, so the time
   counts now ; but every start is as if its battery had failed : "Power Fail" on
@@ -260,12 +260,15 @@ Each stage ends with something that can be seen working.
   `hardware.md`.
 - Set the clock from the host's at start : the PC's clock ; on the board, the
   ESP32's if it has been set (`control.py` gets a command to set it from the PC).
+- With a network cable in the board, get the time from an NTP server. It mustn't delay
+  the start, or matter if there is no cable or no answer.
 - Keep the 8042's settings (TV or monitor, beeper, load priority, screen position)
   in a config file on the storage, so that they last, as the battery made them.
 - Holding SHIFT down at power up ignores the config file, and starts with the
   default settings (so a bad setting can't leave the display unusable). The file
   is left as it is, until settings are next saved. On the board the USB keyboard
-  has to be found before the machine starts, so wait for it briefly.
+  takes a while to be found, so SHIFT is looked for in the first 5 seconds, and the
+  machine starts again if it is down.
 - Done when: "Power Fail" doesn't show, the machine boots a disk without ALT-RESET,
   DOS's DATE and TIME are right, the settings last over a restart, and SHIFT at
   power up starts without them.

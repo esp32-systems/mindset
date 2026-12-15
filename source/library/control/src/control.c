@@ -50,6 +50,7 @@
 #include "control_module.h"
 #include "cpu80186.h"
 #include "machine.h"
+#include "clock_module.h"
 #include "storage_module.h"
 #include "display_module.h"
 
@@ -358,6 +359,28 @@ static void _MemWrite(void) {
     _Reply("OK");
 }
 
+/**
+ * @brief      TIME : set the clock (seconds since 1970, UTC), or with no argument, only ask.
+ *             The reply is the local time, year month day hour minute second (decimal), or
+ *             nothing if it isn't known.
+ */
+static void _Time(void) {
+    uint32_t utc;
+    if (argumentCount > 1) {
+        if (!_Number(1,&utc)) { _Error("arguments",0);return; }
+        CLKSetTime(utc);
+    }
+    struct tm t;
+    _Reply("OK");
+    if (!CLKGetTime(&t)) return;
+    _AddText(" %04u",(uint32_t)(t.tm_year + 1900));
+    _AddText(" %02u",(uint32_t)(t.tm_mon + 1));
+    _AddText(" %02u",(uint32_t)t.tm_mday);
+    _AddText(" %02u",(uint32_t)t.tm_hour);
+    _AddText(" %02u",(uint32_t)t.tm_min);
+    _AddText(" %02u",(uint32_t)t.tm_sec);
+}
+
 // *******************************************************************************************
 //
 //                                      Commands
@@ -403,6 +426,7 @@ static void _Execute(void) {
     else if (strcmp(word,"MEMREAD") == 0) _MemRead();
     else if (strcmp(word,"MEMWRITE") == 0) _MemWrite();
     else if (strcmp(word,"RESET") == 0) { MCHReset();_Reply("OK"); }
+    else if (strcmp(word,"TIME") == 0) _Time();
     else if (strcmp(word,"PAUSE") == 0) { paused = true;_Reply("OK"); }
     else if (strcmp(word,"RESUME") == 0) { paused = false;_Reply("OK"); }
     else _Error("unknown command",0);

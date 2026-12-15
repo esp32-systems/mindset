@@ -49,3 +49,7 @@ Thumbs.db
 #       uses are in documents/roms.
 #
 downloads/
+#
+#       The emulator's settings, which it writes in the storage directory.
+#
+mindset.cfg

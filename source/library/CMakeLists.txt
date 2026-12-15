@@ -18,7 +18,7 @@
 #       The Mindset's own parts (the 80186, the MCS-48s, the machine, its display, the GCP
 #       and the floppy controller) are added here as they are written.
 #
-set(LIBRARY_PARTS common display usb keyboard hid sound storage cpu80186 mcs48 machine control)
+set(LIBRARY_PARTS common clock display usb keyboard hid sound storage cpu80186 mcs48 machine control)
 
 set(LIBRARY_SOURCES "")
 set(LIBRARY_INCLUDES include)
@@ -68,6 +68,7 @@ idf_component_register(
     INCLUDE_DIRS ${LIBRARY_INCLUDES}
     LDFRAGMENTS linker.lf                                                           # (See there : the CPU clock switch.)
     REQUIRES esp_timer esp_driver_usb_serial_jtag esp_driver_i2c esp_driver_gpio esp_lcd esp_hw_support esp_mm heap usb esp_driver_i2s esp_codec_dev fatfs sdmmc esp_driver_sdmmc
+             esp_eth esp_netif esp_event lwip
 )
 
 target_compile_definitions(${COMPONENT_LIB} PUBLIC DEBUG)
