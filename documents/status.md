@@ -16,7 +16,7 @@ Last updated: 15th December 2026, after stage 4.
 | 3 | The machine : memory map, the 80186's peripherals, I/O stubs, the debugger | `bb206be` |
 | 4 | The supervisory 8042 and the keyboard 8749, joined and connected; `-type` | `facdffb` |
 | 5 | The display processor : registers, modes, palette, INT1 / INT2; `-seconds`, `-screenshot` | `dc332c7` |
-| 6 | The GCP (in progress) : transfers, right to left, collision; the Developer's Guide as Markdown | `fb65e50` |
+| 6 | The GCP (in progress) : transfers, right to left, collision; the Developer's Guide as a clean PDF | `fb65e50` |
 
 ### Stage 1 in detail
 
@@ -189,14 +189,16 @@ Last updated: 15th December 2026, after stage 4.
   Mindset System Configuration screen itself (TV / Monitor, Beeper, Program
   Load Priority, screen position, time, "RAM = 256k bytes", "Power Fail" : the
   clock isn't written, stage 10's area). Board : real time, 72% busy.
-- `documents/developers-guide.md` : the Software Developer's Guide as Markdown,
-  made from the OCR text (`downloads/docs/Mindset_Software_Developers_Guide.txt`)
-  by `scripts/guide_to_markdown.py` : flowing paragraphs, headings and a
+- `documents/developers-guide.pdf` : the Software Developer's Guide as a clean PDF
+  (A4, 119 pages, contents, bookmarks), made from the OCR text (`downloads/docs/Mindset_Software_Developers_Guide.txt`)
+  by `scripts/guide_convert.py` : flowing paragraphs, headings and a
   contents list, the command layouts as labels and lists, tables kept, the
   figures' text left out, many OCR mistakes put right (not all : check the PDF
   where it matters).
-- Left : the GCP's interrupt (where it comes from), the time a transfer takes,
-  and the plan's checks with the diagnostics disk and Lumena, which need floppy
+- The GCP's interrupt : global mode bit 1 asks for it ; it shares INT3 with the
+  8042 and reads on the 8042's P1 bit 7, cleared by writing 8340 (worked out
+  from the BIOS's INT3 handler : `hardware.md`).
+- Left : the time a transfer takes, and the plan's checks with the diagnostics disk and Lumena, which need floppy
   disks (stage 7). So stage 6 isn't marked done.
 
 ## Disassemblies
@@ -210,8 +212,7 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 6's rest** (the GCP's interrupt; checks with the diagnostics disk and
-Lumena, after stage 7), then **stage 7, floppy disks and DOS** (Vyper, in
+**Stage 6's rest** (checks with the diagnostics disk and Lumena, after stage 7), then **stage 7, floppy disks and DOS** (Vyper, in
 `downloads/vyper`, needs 6, 7 and probably 9 and 10). The BIOS now sits in its
 configuration screen : after it, it boots from a cartridge or the disk.
 

@@ -37,6 +37,7 @@ uint8_t SUPHostRead(uint16_t port);                                             
 void SUPHostWrite(uint16_t port,uint8_t data);
 bool SUPModuleIDMode(void);                                                         // The bays show their IDs.
 void SUPTypeKey(uint8_t key,bool shift);                                            // Hold a key down (0 none).
+void SUPSetGCPInterrupt(bool on);                                                   // The GCP's, on INT3 and P1 bit 7.
 
 //
 //      Memory as the 80186 sees it (machine.c), for the GCP.
@@ -47,7 +48,7 @@ void MCHPoke(uint32_t address,uint8_t data);                                    
 //      The graphics coprocessor (gcp.c).
 //
 void GCPReset(void);
-void GCPWrite(uint16_t port,uint8_t data);                                          // 8300 : start.
+void GCPWrite(uint16_t port,uint8_t data);                                          // 8300 : start, 8340 : clear the interrupt.
 uint8_t GCPRead(uint16_t port);                                                     // (Reads nothing : FF.)
 
 //

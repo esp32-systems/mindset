@@ -2,17 +2,21 @@
 # *******************************************************************************************
 # *******************************************************************************************
 #
-#       Name :      guide_to_markdown.py
+#       Name :      guide_convert.py
 #       Purpose :   Turn the Mindset Software Developer's Guide's text (the OCR layer of the
-#                   scanned PDF, as pdftotext -layout gives it) into flowing Markdown.
+#                   scanned PDF, as pdftotext -layout gives it) into a clean, flowing PDF
+#                   (or Markdown).
 #       Date :      15th December 2026
 #       Author :    Paul Robson (paul@robsons.org.uk)
 #
 # *******************************************************************************************
 # *******************************************************************************************
 #
-#       python3 scripts/guide_to_markdown.py downloads/docs/Mindset_Software_Developers_Guide.txt \
-#                                            documents/developers-guide.md
+#       python3 scripts/guide_convert.py downloads/docs/Mindset_Software_Developers_Guide.txt \
+#                                        documents/developers-guide.pdf
+#
+#       (A target ending .md writes the Markdown instead : the PDF is made from it. The PDF
+#       needs reportlab.)
 #
 #       What it does, page by page and then line by line :
 #
@@ -103,6 +107,7 @@ FIXES = [
     (r"\band a pages\b", "and 8 pages"),
     (r"\b(\d+)BK\b", r"\g<1>8K"),
     (r"\b[hm]ihdset\b", "mindset"),
+    (r"\b[HM]IHDSET\b", "MINDSET"),
     (r"\bj\.nterlaced\b", "interlaced"),
     (r"\bMiridset\b", "Mindset"),
     (r"\bcqhhands\b", "commands"),
@@ -490,6 +495,131 @@ def convert_lines(block, writer):
     flush()
 
 
+# *******************************************************************************************
+#
+#                                   The PDF (reportlab)
+#
+# *******************************************************************************************
+
+def inline(text):
+    """Markdown's few inline marks (**bold**, *italic*, `code`) as reportlab's, the rest
+    escaped."""
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"(?<![\w*])\*(\[.+?\])\*(?![\w*])", r"<i>\1</i>", text)
+    text = re.sub(r"`([^`]+)`", r'<font face="Courier">\1</font>', text)
+    return text
+
+
+def write_pdf(lines, contents, target):
+    """The Markdown made above (a small part of it : headings, paragraphs, lists and fixed
+    width blocks) as a PDF, A4 : a contents list, bookmarks for the headings, page numbers."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import BaseDocTemplate, Frame, PageTemplate, Paragraph, Preformatted, Spacer, \
+        PageBreak, KeepTogether
+    from reportlab.platypus.tableofcontents import TableOfContents
+
+    styles = getSampleStyleSheet()
+    body = ParagraphStyle("body", parent=styles["BodyText"], fontName="Times-Roman", fontSize=10.5,
+                          leading=13.5, spaceAfter=5)
+    item = ParagraphStyle("item", parent=body, leftIndent=14, bulletIndent=2, spaceAfter=3)
+    subitem = ParagraphStyle("subitem", parent=item, leftIndent=30, bulletIndent=16)
+    code = ParagraphStyle("code", parent=styles["Code"], fontName="Courier", fontSize=8, leading=9.6,
+                          leftIndent=6, spaceBefore=3, spaceAfter=7)
+    heads = {
+        1: ParagraphStyle("h1", parent=styles["Heading1"], fontName="Helvetica-Bold", fontSize=17, leading=21,
+                          spaceBefore=6, spaceAfter=10),
+        2: ParagraphStyle("h2", parent=styles["Heading2"], fontName="Helvetica-Bold", fontSize=13, leading=16,
+                          spaceBefore=12, spaceAfter=6),
+        3: ParagraphStyle("h3", parent=styles["Heading3"], fontName="Helvetica-Bold", fontSize=11, leading=14,
+                          spaceBefore=10, spaceAfter=4),
+    }
+    title = ParagraphStyle("title", parent=heads[1], fontSize=24, leading=30, spaceAfter=14)
+    note = ParagraphStyle("note", parent=body, fontName="Times-Italic", fontSize=9.5, leading=12)
+
+    class Guide(BaseDocTemplate):
+        """Headings go in the contents (levels 1 and 2) and the bookmarks (all)."""
+        def afterFlowable(self, flowable):
+            level = getattr(flowable, "level", None)
+            if level is None:
+                return
+            text = flowable.getPlainText()
+            key = flowable.key                                                      # (The same each pass.)
+            self.canv.bookmarkPage(key)
+            outline = min(level - 1, getattr(self, "lastOutline", -1) + 1)            # (No level skipped.)
+            self.lastOutline = outline
+            self.canv.addOutlineEntry(text, key, level=outline, closed=outline > 0)
+            if level <= 2:
+                self.notify("TOCEntry", (level - 1, text, self.page, key))
+
+    def page_number(canvas, doc):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8)
+        canvas.drawCentredString(A4[0] / 2, 12 * mm, str(doc.page))
+        canvas.restoreState()
+
+    doc = Guide(target, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=18 * mm,
+                bottomMargin=20 * mm, title="Mindset Software Developer's Guide", author="Mindset Corporation")
+    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="body")
+    doc.addPageTemplates([PageTemplate(id="page", frames=[frame], onPage=page_number)])
+
+    story = [Paragraph("Mindset Software Developer's Guide", title),
+             Paragraph(inline("Made from the OCR text of the scanned guide (bitsavers) by "
+                              "`scripts/guide_convert.py`. The figures are left out (see the scanned "
+                              "PDF), and the OCR's mistakes are only partly put right : check the scan "
+                              "where it matters."), note),
+             Spacer(1, 8)]
+    toc = TableOfContents()
+    toc.levelStyles = [ParagraphStyle("toc1", parent=body, fontName="Helvetica-Bold", fontSize=10, leading=13),
+                       ParagraphStyle("toc2", parent=body, fontSize=9.5, leading=11.5, leftIndent=14)]
+    story += [Paragraph("Contents", heads[2]), toc, PageBreak()]
+
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("```"):                                                  # A fixed width block.
+            block = []
+            i += 1
+            while i < len(lines) and not lines[i].startswith("```"):
+                block.append(lines[i])
+                i += 1
+            i += 1
+            story.append(Preformatted("\n".join(block), code))
+            continue
+        i += 1
+        if not line.strip():
+            continue
+        heading = re.match(r"^(#{1,3}) (.*)$", line)
+        if heading:
+            level = len(heading.group(1))
+            if level == 1 and len(story) > 6:
+                story.append(PageBreak())                                           # Each section on a new page.
+            paragraph = Paragraph(inline(heading.group(2)), heads[level])
+            paragraph.level = level
+            paragraph.key = "h%d" % len(story)
+            story.append(paragraph)
+            continue
+        sub = re.match(r"^\s+- ([a-h])\. (.*)$", line)
+        if sub:
+            story.append(Paragraph(inline(sub.group(2)), subitem, bulletText=sub.group(1) + "."))
+            continue
+        bullet = re.match(r"^- (.*)$", line)
+        if bullet:
+            story.append(Paragraph(inline(bullet.group(1)), item, bulletText="\u2022"))
+            continue
+        number = re.match(r"^(\d{1,2})\. (.*)$", line)
+        if number:
+            story.append(Paragraph(inline(number.group(2)), item, bulletText=number.group(1) + "."))
+            continue
+        if re.match(r"^\*\*[^*]+:\*\*$", line):                                    # A label : kept with
+            story.append(KeepTogether([Paragraph(inline(line), body)]))             # what follows.
+            continue
+        story.append(Paragraph(inline(line), note if line.startswith("*[") else body))
+    doc.multiBuild(story)
+
+
 def main():
     source, target = sys.argv[1], sys.argv[2]
     text = open(source, encoding="utf-8", errors="replace").read()
@@ -499,9 +629,12 @@ def main():
     for block in blocks_of(lines):
         convert_block(block, writer, state)
 
-    head = ["# Mindset Software Developer's Guide", "",
+    if target.endswith(".pdf"):                                                     # The PDF,
+        write_pdf(writer.out, writer.contents, target)
+        return
+    head = ["# Mindset Software Developer's Guide", "",                             # or the Markdown.
             "*Converted from the OCR text of the scanned guide (bitsavers), by "
-            "`scripts/guide_to_markdown.py`. The figures are left out (see the PDF), and "
+            "`scripts/guide_convert.py`. The figures are left out (see the PDF), and "
             "the OCR's mistakes are only partly put right : check the PDF where it matters.*", "",
             "## Contents", ""]
     for level, title, anchor in writer.contents:

@@ -24,13 +24,14 @@ as stages are done.
 | GCP collision detection | Not done | A written pixel whose old value matches the collision word's value under its mask (a guess from the BIOS's test). |
 | GCP right to left (mode bit 5) | Ignored : the addresses taken as the first pixel's | The addresses taken as the last pixel's, as the BIOS's BLT COPY gives them; the line's source read before it is written. MAME would start at the last pixel and draw rightwards : the copy lands its width, less a pixel, too far right. |
 | GCP global mode 0501 | Nothing | Nothing (the same; what it is isn't known) |
+| The GCP's interrupt | None (0005 and 0101 only; 0007 and 0103 do nothing) | Global mode bit 1 : when done, INT3 and the 8042's P1 bit 7 low, until port 8340 is written. 0007 / 0103 transfer too. |
 | The 80186's instruction timings | MAME's | Intel's data sheet : the BIOS's CPU timing loop (F800:00D5) ends 2 passes in 10,300 later here (0.02%). One of the two has an instruction's cycles wrong. |
 
 ## Not written yet (stubs : reads FF, writes lost, logged)
 
 | What | Stage |
 | --- | --- |
-| The GCP's interrupt, and the time a transfer takes (it is instant) | 6 / later |
+| The time a GCP transfer takes (it is instant) | later |
 | The floppy controller (8050-8062) | 7 |
 | The IBM trap (0000-7FFF, 8040, 8048) | 8 |
 | The sound 8042 (82A0-82A3) : the BIOS waits on it for about 40 seconds | 9 |

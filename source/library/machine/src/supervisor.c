@@ -64,6 +64,8 @@ static int64_t owedSupervisor,owedKeyboard;                                     
 static uint16_t rowKeys[ROWS];                                                      // Each row's columns, low for a key down
 static uint8_t typedKey,typedShift;                                                 // A key MCHTypeText() has down (0 none).
 static uint8_t supervisorP2;                                                        // The 8042's P2, as it drives it
+static bool gcpInterrupt;                                                           // The GCP's interrupt (gcp.c), which
+                                                                                    // shares INT3 and reads on P1 bit 7.
 
 //
 //      The serial line, this line.
@@ -215,11 +217,31 @@ static bool _SUPSupervisorTest(MCS48STATE *cpu,int pin) {
 }
 
 /**
- * @brief      The 8042's ports, read : FF.
+ * @brief      The 8042's ports, read : FF, but for P1 bit 7, the GCP's interrupt (low
+ *             while it is asserted). The BIOS's INT3 handler asks the 8042 for its P1
+ *             (host command 00, the 8042's code at 29D) and takes bit 7 low as "the GCP
+ *             interrupted" (F800:1527-1535).
  */
 static uint8_t _SUPSupervisorRead(MCS48STATE *cpu,int port) {
-    (void)cpu;(void)port;
+    (void)cpu;
+    if (port == MCS48_PORT_P1 && gcpInterrupt) return 0x7F;
     return 0xFF;
+}
+
+/**
+ * @brief      INT3 : the 8042's P2 bit 7 (low asserted) or the GCP's interrupt, which
+ *             share it (the Developer's Guide, table 2-1 : "Keyboard/GCP").
+ */
+static void _SUPUpdateINT3(void) {
+    P186SetInput(3,(supervisorP2 & 0x80) == 0 || gcpInterrupt);
+}
+
+/**
+ * @brief      The GCP's interrupt, asserted or cleared (gcp.c).
+ */
+void SUPSetGCPInterrupt(bool on) {
+    gcpInterrupt = on;
+    _SUPUpdateINT3();
 }
 
 /**
@@ -234,7 +256,7 @@ static void _SUPSupervisorWrite(MCS48STATE *cpu,int port,uint8_t data) {
     if (changed & 0x07) {
         LOG("LEDs : yellow %s, green %s, red %s",(data & 1) ? "off" : "on",(data & 2) ? "off" : "on",(data & 4) ? "off" : "on");
     }
-    if (changed & 0x80) P186SetInput(3,(data & 0x80) == 0);                         // INT3, low asserted.
+    if (changed & 0x80) _SUPUpdateINT3();                                           // INT3, low asserted.
 }
 
 /**
@@ -325,5 +347,6 @@ void SUPReset(void) {
     supervisorP2 = 0xFF;
     serialNow = serialStart = true;
     edgeCount = 0;
+    gcpInterrupt = false;
     P186SetInput(3,false);
 }

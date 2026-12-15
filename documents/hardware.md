@@ -242,7 +242,7 @@ Mode bits: `-f-w wnpi ktxm mm--` *(MAME)*
 | 5 | Right to left: the addresses and bits are the line's last pixel's (its top bit) |
 | 4-2 | Logic: 0 src, 1 src AND dst, 2 src OR dst, 3 src XOR dst, 4-7 the same with NOT src |
 
-The Developer's Guide, section 4 (now `documents/developers-guide.md`), describes
+The Developer's Guide, section 4 (now `documents/developers-guide.pdf`), describes
 the BIOS's GCP commands (clipping, collision, custom characters, transfers),
 which tell us more about what the hardware has to do.
 
@@ -262,9 +262,21 @@ What the BIOS shows about the parts MAME leaves out:
   for each transfer of a call (F800:3ED0), which the GCP WAIT command returns.
 - **Clipping** is the BIOS's own (F800:42E0): it trims the rectangle before
   starting the GCP, and notes that it did. The GCP doesn't clip.
-- **The GCP's interrupt** (collision, clip, done): the BIOS has a handler for
-  it (F800:3ED0 calls the user's routine). Where it comes from isn't known yet
-  (MAME guesses the supervisory 8042, 8282).
+- **The GCP's interrupt**: global mode bit 1 (0002) asks for an interrupt when
+  the transfer is done (SET COLLISION/CLIP/DONE DETECT toggles it, F800:3E07;
+  the BIOS's own transfers use 0005, or 0007 with it). It shares INT3 with the
+  supervisory 8042 (the guide's table 2-1: "Keyboard/GCP"). The BIOS's INT3
+  handler (F800:14D0) first deals with the 8042 (status bit 5: a key, ack 40,
+  INT 09; bit 6: ack 41 and a user routine at BBE8:3F5D), then asks the 8042
+  for its P1 (host command 00) and, if P1 bit 7 is low, writes port 8340 (taken
+  to clear the GCP's interrupt) and runs its GCP handler (F800:3ED0: collision
+  flags from status bit 10, then the user's routine). So the GCP's interrupt is
+  wired to the 8042's P1 bit 7 (low active) as well as to INT3; the 8042's own
+  code never reads that bit. Collisions and clips are reported through the done
+  interrupt.
+- **The supervisory 8042's host commands** (its code at 27E-2AF): with F1 set
+  (a command), 00 returns P1, 01 P2, 02 T1 (the FDC interrupt), 80-FF read its
+  RAM (at the command + 20h); others set P1 / P2 bits.
 - The BIOS's self-test (F800:6150-647A) checks every logic operation against a
   cleared and a set destination, the write mask, transparency and single pixel
   positions, and sets bit 0800 of 0040:001E (shown as "Graphics Co-processor
