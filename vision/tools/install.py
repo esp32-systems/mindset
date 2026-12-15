@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+# *******************************************************************************************
+# *******************************************************************************************
+#
+#       Name :      install.py
+#       Purpose :   Put VisiOn, set up for the Mindset, in a directory that is a hard disk
+#                   (hd0 in the emulator's storage, or the board's SD card).
+#       Date :      15th December 2026
+#       Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
+#
+# *******************************************************************************************
+# *******************************************************************************************
+#
+#       install.py <visionzip.zip or a directory of it> <hard disk directory> [--at]
+#
+#       VisiOn is not in this repository (it is still somebody's copyright) : this takes a
+#       copy of the installed program (ToastyTech's visionzip.zip : VISION.EXE, VISIONAT.EXE
+#       and the directory VISI_ON) and puts it on the hard disk with :
+#
+#       -   VISION.EXE set to use a mouse driver (INT 33H). VisiOn has four kinds of mouse,
+#           a word at offset 6 of its program (file offset 206H) choosing : 0 none, 1 and 2
+#           serial mice on COM1 or COM2 (the next word), and 3 a mouse driver. The Mindset
+#           has no serial port, so 3.
+#       -   MOUSE.COM (vision/drivers/mouse.s, built by make) : that driver, for the
+#           Mindset's own mouse.
+#       -   VON.BAT, which starts the two : type VON at the C> prompt. (Not VISION.BAT :
+#           DOS would run VISION.EXE first.)
+#
+#       --at takes VISIONAT.EXE (the one changed to run on an AT) in place of VISION.EXE.
+#       The Mindset's 80186 is nearer an XT, so the plain one is the default.
+#
+#       Nothing already on the hard disk is changed but these files.
+#
+# *******************************************************************************************
+# *******************************************************************************************
+
+import os,sys,shutil,zipfile,struct,argparse
+
+MOUSE_TYPE_OFFSET = 0x206                                                           # The word that says which mouse.
+MOUSE_DRIVER = 3                                                                    # INT 33H.
+HERE = os.path.dirname(os.path.abspath(__file__))
+DRIVER = os.path.join(HERE,"..","build","MOUSE.COM")
+
+def readFiles(source):
+    """The files of the installed VisiOn, from the zip or a directory : { name : bytes }, the
+    names as DOS has them (upper case, \\ between directories as /)."""
+    files = {}
+    if zipfile.is_zipfile(source):
+        with zipfile.ZipFile(source) as z:
+            for info in z.infolist():
+                if not info.is_dir(): files[info.filename.upper()] = z.read(info)
+    else:
+        for root,dirs,names in os.walk(source):
+            for n in names:
+                path = os.path.join(root,n)
+                files[os.path.relpath(path,source).replace(os.sep,"/").upper()] = open(path,"rb").read()
+    return files
+
+def setMouse(program):
+    """VISION.EXE, set to use a mouse driver. It must be the program we know : an EXE, with
+    one of the four mouse types where it should be."""
+    if program[:2] != b"MZ": raise ValueError("VISION.EXE isn't an EXE file")
+    kind = struct.unpack_from("<H",program,MOUSE_TYPE_OFFSET)[0]
+    if kind > 3: raise ValueError("VISION.EXE isn't the one known (mouse type %d)" % kind)
+    program = bytearray(program)
+    struct.pack_into("<H",program,MOUSE_TYPE_OFFSET,MOUSE_DRIVER)
+    return bytes(program)
+
+def main():
+    parser = argparse.ArgumentParser(description = "Put VisiOn, set up for the Mindset, on a hard disk.")
+    parser.add_argument("source",help = "visionzip.zip, or a directory with its files")
+    parser.add_argument("disk",help = "the hard disk's directory (such as storage/hd0)")
+    parser.add_argument("--at",action = "store_true",help = "use VISIONAT.EXE")
+    args = parser.parse_args()
+
+    if not os.path.isfile(DRIVER):
+        sys.exit("No MOUSE.COM : run make in the vision directory first")
+    files = readFiles(args.source)
+    program = files.get("VISIONAT.EXE" if args.at else "VISION.EXE")
+    if program is None:
+        sys.exit("No VISION.EXE in " + args.source)
+    try:
+        program = setMouse(program)
+    except ValueError as e:
+        sys.exit(str(e))
+
+    os.makedirs(os.path.join(args.disk,"VISI_ON"),exist_ok = True)
+    count = 0
+    for name,data in files.items():                                                 # VisiOn's own files.
+        if name.startswith("VISI_ON/"):
+            open(os.path.join(args.disk,"VISI_ON",name[8:]),"wb").write(data)
+            count += 1
+    open(os.path.join(args.disk,"VISION.EXE"),"wb").write(program)
+    shutil.copyfile(DRIVER,os.path.join(args.disk,"MOUSE.COM"))
+    open(os.path.join(args.disk,"VON.BAT"),"wb").write(b"MOUSE\r\nVISION\r\n")
+    print("VisiOn put in %s : VISION.EXE (a mouse driver), MOUSE.COM, VON.BAT and %d files in VISI_ON." % (args.disk,count))
+    print("Type VON at the C> prompt.")
+
+if __name__ == "__main__":
+    main()

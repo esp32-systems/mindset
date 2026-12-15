@@ -115,6 +115,10 @@ it gets, and log what it does to the hardware : the display, the serial port, th
 the disk.
 
 - Done when: what it needs of the hardware is known, and written in `documents/vision.md`.
+- **So far** : it starts in 256K, from the hard disk, with DOS 2.11 (ToastyTech's installed,
+  unprotected copy, put there by `vision/tools/install.py`). The IBM ports it uses that the
+  BIOS doesn't : the 8253's count (43 then 40, a few times as it starts, given 0) and the
+  interrupt controller's mask (21, to let IRQ3 and 4 in for a serial mouse).
 
 ### 3. The display
 
@@ -123,14 +127,27 @@ way, emulator only) or, for a real Mindset, with a driver that draws in the Mind
 640 x 200 mode, by the GCP where that is faster.
 
 - Done when: its screen appears, the same as on an XT, through the driver.
+- **So far** : it works as it is. VisiOn draws into the CGA's memory itself, interlaced, and
+  the Mindset's IBM mode shows that (on a real one too : it is the Mindset's own hardware and
+  BIOS). VisiOn being made to be portable, its drawing almost certainly goes through one low
+  level layer in `VISION.EXE` (the ROPs, and the code it makes for each font) : the next
+  thing is to find that, and see whether drawing in the Mindset's own way (the GCP, its own
+  640 x 200 mode) is worth putting in its place, for speed.
 
-### 4. The mouse
+### 4. The mouse (done)
 
 Replace VisiOn's Mouse Systems driver with one that asks the Mindset's BIOS for the mouse
 (INT EEH, AH=1FH), so that a real Mindset's mouse works. (A serial module, stage 18, with a
 Mouse Systems mouse on it, would also do, but only on the emulator.)
 
 - Done when: the pointer follows the mouse and the buttons choose from menus.
+- **Done** another way, simpler, as VisiOn already has it : its mouse code (`VISION.EXE`,
+  A03B) has a fourth kind of mouse, a DOS mouse driver by INT 33H, using only AX=0 (is there
+  one) and AX=3 (the buttons and the position). `vision/drivers/mouse.s` is that driver for
+  the Mindset (`MOUSE.COM`, a TSR), from INT EEH AH=1FH, either connector ; `install.py`
+  sets the kind of mouse, a word at file offset 206H, to 3. Pointing, the highlights,
+  clicking, and starting Word all work ; and VisiOn doesn't ask for the mouse to be
+  calibrated then.
 
 ### 5. The applications from the hard disk
 
