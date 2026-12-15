@@ -19,13 +19,13 @@ as stages are done.
 | Which DMA request the floppy uses | DRQ1, shared with the IBM trap | Not yet wired. `hardware.md` gives DRQ0. Stage 7 / 8. |
 | The 80186's timer inputs (TMR IN0, IN1) | Left as MAME's 80186 has them | Taken as held high, so the timers count. Agrees with MAME's start up timing. |
 | Port 804C | Not mapped | A stub that reads FFFF : the BIOS reads it and throws it away. |
+| INT2's line | Fixed at line 398 of 480 | The picture line register 2 gives (MAME's own reckoning of its position, `199 - y`). One of the two is wrong for some value. |
 | The 80186's instruction timings | MAME's | Intel's data sheet : the BIOS's CPU timing loop (F800:00D5) ends 2 passes in 10,300 later here (0.02%). One of the two has an instruction's cycles wrong. |
 
 ## Not written yet (stubs : reads FF, writes lost, logged)
 
 | What | Stage |
 | --- | --- |
-| The display processor (8320, 8322), the picture | 5 |
 | The GCP (8300) : the BIOS waits for it to finish at F800:2AD0 | 6 |
 | The floppy controller (8050-8062) | 7 |
 | The IBM trap (0000-7FFF, 8040, 8048) | 8 |

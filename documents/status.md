@@ -14,7 +14,8 @@ Last updated: 15th December 2026, after stage 4.
 | 1 | The 80186 core and disassembler, running the BIOS | `fbcc6a1` |
 | 2 | The MCS-48 core and disassembler; ROM listings; the speed with all three CPUs | `ef9a8ec`, `69db6bf` |
 | 3 | The machine : memory map, the 80186's peripherals, I/O stubs, the debugger | `bb206be` |
-| 4 | The supervisory 8042 and the keyboard 8749, joined and connected; `-type` | this |
+| 4 | The supervisory 8042 and the keyboard 8749, joined and connected; `-type` | `facdffb` |
+| 5 | The display processor : registers, modes, palette, INT1 / INT2; `-seconds`, `-screenshot` | this |
 
 ### Stage 1 in detail
 
@@ -140,6 +141,36 @@ Last updated: 15th December 2026, after stage 4.
 - `documents/mame-differences.md` lists where the emulator and MAME differ in
   ways that may be bugs, and what isn't written yet.
 
+### Stage 5 in detail
+
+- `source/library/machine/src/video.c` : the display processor at 8320 / 8322
+  (16 bit ports : a byte write is merged into the last word). The control
+  register's modes (1, 2 and 4 bits a pixel, 320 or 640 across, native or IBM
+  layout, interlace, two frame buffers), the palette (512 colours), the border,
+  register 2's interrupt line and register 5, which the BIOS's frame interrupts
+  read as their acknowledge. Video RAM is read as big endian words.
+- The field (provisional) : picture lines 0-199, INT1 (vertical blank) high on
+  lines 222-241, INT2 high on the line register 2 gives.
+- Drawn a scanline at a time. A line is only drawn when its bytes, the mode or
+  the palette have changed : each line's bytes are kept to compare. On the PC
+  each Mindset line is 2 rows of the 640 x 400 frame buffer; on the board 3 rows
+  of the 1280 x 720 one, 60 rows down, with the border drawn around it when its
+  colour changes. 640 across at 4 bits a pixel (which can't fit in the 32K) is
+  drawn black.
+- Mode changes are logged. The BIOS's GCP test runs through C212, 8212, C312,
+  8312, A212, A312, 8012, 8112, 8512, then shows its start up screen in the IBM
+  320 x 2 bit mode : "(c) MINDSET Corp. 1983 Version 1.07 / System Diagnostics in
+  Progress / Graphics Co-processor Test Failed / Press any key to continue...".
+  (The GCP isn't written : stage 6.)
+- After a key (or SYS CONFIG) the BIOS switches to 8500 (native 320 x 1 bit) and
+  waits at F800:2AD0 for the GCP to draw the next screen. Until stage 6 the old
+  text stays in video RAM, read in the new layout : cyan garble. Expected.
+- `-seconds <n>` stops after n emulated seconds; `-screenshot <file>` then writes
+  the frame buffer as a PPM (PC). `-type` has `\c` for SYS CONFIG.
+- Board : real time, 64-73% busy. (Two things were costing it : a flush of the
+  whole frame buffer each frame, needless as the rows go by DMA, and drawing
+  every line every frame.) PC : about 68 times real time.
+
 ## Disassemblies
 
 `documents/disassembly` has straight disassemblies of the four ROMs (the BIOS, and
@@ -151,10 +182,10 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 5 : the display processor** : the registers at 8320 / 8322, the modes,
-the palette, drawing video RAM (big endian words) a line at a time into the
-frame buffer, and INT1 / INT2 from its timing rather than the fixed lines of
-stage 3. Then stage 6, the GCP, which the BIOS waits on at F800:2AD0.
+**Stage 6 : the graphics coprocessor**, which the BIOS waits on at F800:2AD0 : its
+command area at BFD74 (the BIOS waits for bit 9 of the word there). Done when the
+BIOS's text is right in every mode and the SYS CONFIG screen shows. Then stage 7,
+floppy disks (Vyper, in `downloads/vyper`, needs 6, 7 and probably 9 and 10).
 
 ## Building and running
 
@@ -169,7 +200,9 @@ make serial                     # the board's log (picocom)
 - PC options : `build/mindset --help`. `-headless` (no window), `-fast` (flat
   out), `-debug` (start in the debugger), `-trace <n>` (MAME's trace layout,
   then stop), `-replay <file>` (MAME's I/O values), `-listing <dir>` (the ROM
-  disassemblies, then stop), `-type <text>` / `-typedelay <s>` (type keys).
+  disassemblies, then stop), `-type <text>` / `-typedelay <s>` (type keys; `\n` RETURN, `\c` SYS CONFIG),
+  `-seconds <n>` (stop after n emulated seconds), `-screenshot <file>` (then
+  write the picture as a PPM).
 - The PC window : the frame buffer is 640 x 400 (the Mindset's picture), scaled
   up by SDL to the largest whole multiple that fits 85% of the screen. The board's
   frame buffer is 1280 x 720 (HDMI).

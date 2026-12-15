@@ -31,10 +31,8 @@
 //      The 80186 is also stopped when one of its timers is due, so a timer interrupts on
 //      time.
 //
-//      The frame's interrupts, until the display processor (stage 5) sets them from its
-//      registers : INT1 (vertical blank) is high for lines 242-261, INT2 (the display's
-//      programmable line) is high for line 199 (the last of the 200 shown in a field ;
-//      MAME's 398 of 400, interlaced).
+//      The display processor (video.c) draws each line as it is run, and sets the frame's
+//      interrupts, INT1 and INT2.
 //
 // *******************************************************************************************
 // *******************************************************************************************
@@ -135,8 +133,6 @@ static const P186BUS dmaBus = {
 
 #define LINES_PER_SECOND    (MCH_LINES_PER_FRAME * MCH_FRAMES_PER_SECOND)           // 15,720
 
-#define VBLANK_FIRST_LINE   (242)                                                   // INT1 high from here to the end
-#define DISPLAY_INT_LINE    (199)                                                   // INT2 high on this line
 
 static int64_t owed86;                                                              // Thousandths of a cycle, carried.
 static int lineLeft;                                                                // 80186 cycles left in this line
@@ -159,25 +155,18 @@ static inline int _MCHLineCycles(int64_t *owed,int64_t hz) {
 }
 
 /**
- * @brief      The frame's interrupt inputs, for the line starting.
- */
-static void _MCHFrameSignals(void) {
-    P186SetInput(1,scanline >= VBLANK_FIRST_LINE);                                  // INT1 : vertical blank
-    P186SetInput(2,scanline == DISPLAY_INT_LINE);                                   // INT2 : the display's line
-}
-
-/**
  * @brief      The end of a scanline : the MCS-48s run to it, the 80186's timers catch up,
  *             and the next line starts (and every 262, the next frame).
  */
 static void _MCHEndOfLine(void) {
     SUPRunLine();
     P186Sync(CPU86CyclesNow());
+    int line = scanline;
     if (++scanline == MCH_LINES_PER_FRAME) {
         scanline = 0;
         frameCount++;
     }
-    _MCHFrameSignals();
+    VIDEndOfLine(line,scanline);                                                    // Drawn ; INT1, INT2 for the next.
     lineLeft += _MCHLineCycles(&owed86,MCH_CPU_HZ);
 }
 
@@ -251,6 +240,8 @@ void MCHTypeText(const char *text,int delaySeconds) {
     typeFrame = frameCount + (uint32_t)delaySeconds * MCH_FRAMES_PER_SECOND;
 }
 
+#define TYPE_SYS_CONFIG     ('\x01')                                                // Stands for SYS CONFIG in the text.
+
 /**
  * @brief      The USB key for a character, and whether it needs SHIFT.
  *
@@ -267,6 +258,7 @@ static uint8_t _MCHKeyFor(char c,bool *shift) {
     if (c >= '1' && c <= '9') return KEY_1 + (c - '1');
     if (c == '0') return KEY_0;
     if (c == '\n') return KEY_ENTER;
+    if (c == TYPE_SYS_CONFIG) return KEY_F11;                                       // (SYS CONFIG is on F11.)
     for (int i = 0;punctuation[i] != '\0';i++) if (punctuation[i] == c) return punctuationKeys[i];
     return 0;
 }
@@ -283,7 +275,8 @@ static void _MCHTypeUpdate(void) {
         if (*typing == '\0') typing = NULL;
     } else if (*typing != '\0') {                                                   // The next down.
         char c = *typing++;
-        if (c == '\\' && *typing == 'n') { c = '\n';typing++; }
+        if (c == '\\' && *typing == 'n') { c = '\n';typing++; }                        // \n : RETURN
+        if (c == '\\' && *typing == 'c') { c = TYPE_SYS_CONFIG;typing++; }            // \c : SYS CONFIG
         bool shift;
         uint8_t key = _MCHKeyFor(c,&shift);
         if (key != 0) {
@@ -352,7 +345,7 @@ void MCHReset(void) {
     owed86 = 0;
     scanline = 0;frameCount = 0;
     lineLeft = _MCHLineCycles(&owed86,MCH_CPU_HZ);
-    _MCHFrameSignals();
+    VIDReset(vram);
 }
 
 // *******************************************************************************************

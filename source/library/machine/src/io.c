@@ -36,6 +36,10 @@ typedef struct _IODevice {
     const char *stage;                                                              // and the plan's stage that does it.
     uint8_t (*read)(uint16_t port);                                                 // Its functions : NULL for a stub.
     void (*write)(uint16_t port,uint8_t data);
+    uint16_t (*read16)(uint16_t port);                                              // Or, for a 16 bit device, these : a
+    void (*write16)(uint16_t port,uint16_t data);                                   // byte access is half a word (a write
+    uint16_t lastWord[2];                                                           // keeps the other half as it was last
+                                                                                    // written, for each even port).
     uint32_t logged;                                                                // Accesses logged so far,
     uint32_t reads,writes;                                                          // and counted since the last summary.
 } IODEVICE;
@@ -57,8 +61,8 @@ static IODEVICE devices[] = {
     { 0x8280,0x8283,"supervisory 8042","4",SUPHostRead,SUPHostWrite },
     { 0x82A0,0x82A3,"sound 8042","9" },
     { 0x8300,0x8301,"GCP start","6" },
-    { 0x8320,0x8321,"display data","5" },
-    { 0x8322,0x8323,"display control","5" },
+    { 0x8320,0x8321,"display data","5",NULL,NULL,VIDRead,VIDWrite },
+    { 0x8322,0x8323,"display control","5",NULL,NULL,VIDRead,VIDWrite },
     { 0x0000,0xFFFF,"unknown","?" }
 };
 #define DEVICE_COUNT    ((int)(sizeof(devices) / sizeof(devices[0])))
@@ -201,7 +205,18 @@ static void _IOReplayPCB(uint16_t port,uint16_t ours) {
  */
 static uint8_t _IODeviceRead(IODEVICE *d,uint16_t port) {
     d->reads++;
+    if (d->read16 != NULL) {                                                        // Half a word.
+        uint16_t w = d->read16(port & ~1);
+        return (port & 1) ? (uint8_t)(w >> 8) : (uint8_t)w;
+    }
     return (d->read != NULL) ? d->read(port) : 0xFF;
+}
+
+/**
+ * @brief      Is a device written (not a stub) ?
+ */
+static inline bool _IOIsDevice(IODEVICE *d) {
+    return d->read != NULL || d->read16 != NULL;
 }
 
 /**
@@ -209,6 +224,12 @@ static uint8_t _IODeviceRead(IODEVICE *d,uint16_t port) {
  */
 static void _IODeviceWrite(IODEVICE *d,uint16_t port,uint8_t data) {
     d->writes++;
+    if (d->write16 != NULL) {                                                       // Half a word : the other half as it
+        uint16_t *last = &d->lastWord[((port - d->first) >> 1) & 1];                // was last written.
+        *last = (port & 1) ? (uint16_t)((*last & 0x00FF) | (data << 8)) : (uint16_t)((*last & 0xFF00) | data);
+        d->write16(port & ~1,*last);
+        return;
+    }
     if (d->write != NULL) d->write(port,data);
 }
 
@@ -226,7 +247,7 @@ uint8_t IORead8(uint16_t port) {
     uint8_t data = _IODeviceRead(d,port);
     int replay = _IOReplay(port);
     if (replay >= 0) data = (uint8_t)replay;
-    if (d->read == NULL) _IOStubLog(d,port,false,false,data);
+    if (!_IOIsDevice(d)) _IOStubLog(d,port,false,false,data);
     return data;
 }
 
@@ -242,7 +263,7 @@ void IOWrite8(uint16_t port,uint8_t data) {
     }
     IODEVICE *d = _IOFind(port);
     _IODeviceWrite(d,port,data);
-    if (d->write == NULL) _IOStubLog(d,port,true,false,data);
+    if (!_IOIsDevice(d)) _IOStubLog(d,port,true,false,data);
 }
 
 /**
@@ -255,11 +276,17 @@ uint16_t IORead16(uint16_t port) {
         return w;
     }
     IODEVICE *d = _IOFind(port);
-    uint16_t data = _IODeviceRead(d,port) | (_IODeviceRead(_IOFind(port + 1),port + 1) << 8);
-    d->reads--;                                                                     // (Counted once.)
+    uint16_t data;
+    if (d->read16 != NULL && (port & 1) == 0) {                                     // A 16 bit device : the word.
+        d->reads++;
+        data = d->read16(port);
+    } else {
+        data = _IODeviceRead(d,port) | (_IODeviceRead(_IOFind(port + 1),port + 1) << 8);
+        d->reads--;                                                                 // (Counted once.)
+    }
     int replay = _IOReplay(port);
     if (replay >= 0) data = (uint16_t)replay;
-    if (d->read == NULL) _IOStubLog(d,port,false,true,data);
+    if (!_IOIsDevice(d)) _IOStubLog(d,port,false,true,data);
     return data;
 }
 
@@ -272,8 +299,14 @@ void IOWrite16(uint16_t port,uint16_t data) {
         return;
     }
     IODEVICE *d = _IOFind(port);
+    if (d->write16 != NULL && (port & 1) == 0) {                                    // A 16 bit device : the word.
+        d->writes++;
+        d->lastWord[((port - d->first) >> 1) & 1] = data;
+        d->write16(port,data);
+        return;
+    }
     _IODeviceWrite(d,port,(uint8_t)data);
     _IODeviceWrite(_IOFind(port + 1),port + 1,(uint8_t)(data >> 8));
     d->writes--;
-    if (d->write == NULL) _IOStubLog(d,port,true,true,data);
+    if (!_IOIsDevice(d)) _IOStubLog(d,port,true,true,data);
 }

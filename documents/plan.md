@@ -168,7 +168,7 @@ Each stage ends with something that can be seen working.
 - The LEDs in the log (and later on screen).
 - Done when: the BIOS gets past the keyboard and clock checks.
 
-### 5. The display processor
+### 5. The display processor (done)
 
 - The control and data registers, the palette (512 colours), the border and the
   screen position, all the native modes and the IBM layouts, the two frame
@@ -176,7 +176,9 @@ Each stage ends with something that can be seen working.
 - Vertical blank (INT1) and the display interrupt at its set position (INT2).
 - The register-5 status bit the BIOS waits for.
 - Drawn a line at a time into the c65-emulator's frame buffer, scaled as above.
-- Done when: the BIOS's start up screen and the SYS CONFIG screen show.
+- Done when: the BIOS's start up screen and the SYS CONFIG screen show. (The
+  start up screen shows. Everything after it, SYS CONFIG included, the BIOS
+  draws with the GCP, so that check moved to stage 6.)
 
 ### 6. The graphics coprocessor
 
@@ -188,7 +190,8 @@ Each stage ends with something that can be seen working.
 - Instant at first; a rough time per word later, if software depends on it.
 - Checked with what the BIOS, the diagnostics disk and Lumena draw, compared
   with the guide and with MAME.
-- Done when: the BIOS's text (drawn by the GCP) is right in every mode.
+- Done when: the BIOS's text (drawn by the GCP) is right in every mode, and the
+  SYS CONFIG screen shows (moved here from stage 5).
 
 ### 7. Floppy disks and DOS
 

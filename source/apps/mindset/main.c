@@ -13,6 +13,8 @@
 //      Options (the PC only : the board has no command line ; see help.txt) :
 //
 //          -fast            Flat out, not in real time
+//          -seconds <n>     Stop after n seconds of machine time
+//          -screenshot <f>  Then save the display as a PPM file
 //          -trace <count>   The first instructions, in MAME's trace layout, to compare,
 //                           then stop
 //          -replay <file>   MAME's IN values, for that comparison
@@ -41,8 +43,6 @@ extern const uint32_t biosRom_size,supervisorRom_size,keyboardRom_size;         
 
 #define FRAME_US        (1000000 / MCH_FRAMES_PER_SECOND)                           // A frame, in microseconds
 #define REPORT_FRAMES   (MCH_FRAMES_PER_SECOND * 5)                                 // Logged every five seconds
-#define BLANK_COLOUR    (0x000060)                                                  // The screen, dark blue, till the display
-                                                                                    // processor is written (stage 5).
 
 /**
  * @brief      An option's argument : the word after it, or NULL if it isn't given (and
@@ -87,6 +87,30 @@ static void _TraceMAME(int count) {
     }
 }
 
+#ifdef RUNTIME
+/**
+ * @brief      -screenshot : save the display's frame buffer as a PPM file (binary, RGB).
+ *
+ * @param[in]  file  The file
+ */
+static void _Screenshot(const char *file) {
+    FILE *f = fopen(file,"wb");
+    uint8_t *fb = DSPGetFrameBuffer();
+    if (f == NULL || fb == NULL) {
+        LOG("Can't write %s",file);
+        if (f != NULL) fclose(f);
+        return;
+    }
+    fprintf(f,"P6\n%d %d\n255\n",DSP_WIDTH,DSP_HEIGHT);
+    for (int i = 0;i < DSP_WIDTH * DSP_HEIGHT;i++) {                                // The frame buffer is blue, green,
+        uint8_t *p = fb + i * DSP_BYTES_PER_PIXEL;                                  // red : PPM is red, green, blue.
+        fputc(p[2],f);fputc(p[1],f);fputc(p[0],f);
+    }
+    fclose(f);
+    LOG("Screenshot : %s",file);
+}
+#endif
+
 /**
  * @brief      The emulator's main program : on the board it is started by the common part
  *             (as MainApplication), on the PC by the runtime's main().
@@ -96,9 +120,7 @@ static void _TraceMAME(int count) {
 int MAINPROGRAM(void) {
     DSPInitialise();                                                                // The HDMI display (or window), all black.
     HIDInitialise();                                                                // The USB keyboard, mouse and gamepads.
-    LOG("Mindset emulator : stage 4, the keyboard (%s)",COMPlatformName());
-    DSPFillRect(0,0,DSP_WIDTH,DSP_HEIGHT,BLANK_COLOUR);
-    DSPFlush(0,DSP_HEIGHT);
+    LOG("Mindset emulator : stage 5, the display (%s)",COMPlatformName());
 
     #ifdef RUNTIME
     const char *listing = _Option("-listing");                                      // -listing : the disassemblies, and stop.
@@ -129,6 +151,8 @@ int MAINPROGRAM(void) {
     }
 
     bool fast = _Flag("-fast");
+    const char *seconds = _Option("-seconds");                                      // -seconds : stop then (PC only)
+    uint32_t stopFrame = (seconds != NULL) ? (uint32_t)(atof(seconds) * MCH_FRAMES_PER_SECOND) : 0;
     uint64_t next = COMClockMicroseconds(),busy = 0,started = next;
     uint32_t frames = 0;
     while (COMAppRunning()) {
@@ -139,6 +163,13 @@ int MAINPROGRAM(void) {
             next += FRAME_US;
             MCHRunFrame();
             busy += COMClockMicroseconds() - now;
+            #ifdef RUNTIME
+            if (stopFrame != 0 && MCHFrameCount() >= stopFrame) {                  // -seconds : done (and -screenshot).
+                const char *screenshot = _Option("-screenshot");
+                if (screenshot != NULL) _Screenshot(screenshot);
+                return 0;
+            }
+            #endif
             if (++frames == REPORT_FRAMES) {                                        // Every five seconds.
                 uint64_t elapsed = COMClockMicroseconds() - started;
                 LOG("%u%% busy, %u frames in %ums, at %04X:%04X%s, line %d",

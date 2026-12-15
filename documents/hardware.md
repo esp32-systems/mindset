@@ -143,9 +143,10 @@ Programmed through two ports: the control register (8322) and a data register
 
 | Bits | What |
 | --- | --- |
-| 15 | Unknown |
+| 15 | Unknown (the BIOS always sets it) |
 | 14 | Frame buffer shown: 0 the first, 1 the second (16000 bytes on) |
 | 13 | IBM (CGA) layout: lines in two interleaved banks of 8K (4096 words) |
+| 12 | Unknown: the BIOS sets it in one IBM mode (B300) |
 | 11 | Interleave: 400 line (interlaced) modes |
 | 10-9 | Bits per pixel: 0 = 4, 1 = 2, 2 = 1 |
 | 8 | Large pixels: 320 across rather than 640 |
@@ -178,8 +179,18 @@ From the Developer's Guide (Table 4-1, INT EFH AH=00H), with the IBM modes from 
 | IBM | 320 x 200 x 2 and 640 x 200 x 1, CGA layout; text is drawn by the BIOS | 4 / 2 | |
 
 - 16 palette entries from 512 colours (3 bits each of red, green and blue).
-- 2 bit pixels use palette entries 0, 1, 4, 5; 1 bit pixels 0 and 1 (0 and 4 in
-  the IBM modes) *(MAME)*.
+- 2 bit pixels use palette entries 0, 1, 4, 5 when 320 across, 0, 4, 8, 12 when
+  640 across; 1 bit pixels 0 and 1 (native, 320 across), else 0 and 4 *(MAME)*.
+- Reading register 5 is how the BIOS's frame interrupt handlers acknowledge the
+  display (F800:5C00 reads it, then sends EOI 0D for INT1). MAME always returns
+  0080; what bit 7 is, is unknown.
+- The BIOS's start up runs through the modes (its GCP test): C212, 8212, C312,
+  8312, A212, A312, 8012, 8112, 8512, then shows its start up screen in the IBM
+  320 x 2 mode (A300 / B300), and after a key switches to 8500 (native 320 x 1
+  bit) and leaves the drawing to the GCP.
+- How the emulator lays out a field (provisional, until the raster is known):
+  picture lines 0-199, bottom border 200-221, vertical blank (INT1 high) 222-241,
+  top border 242-261. INT2 is high for the picture line register 2 gives.
 - Pixels are packed from the top bit of each big endian word.
 - A double buffered mode holds two 16000 byte frames; bit 14 picks the one shown.
 - The visible picture sits inside a border whose position (register 0) moves it

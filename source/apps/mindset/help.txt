@@ -1,3 +1,5 @@
+  -seconds <n>     stop after n seconds of machine time
+  -screenshot <f>  with -seconds, save the display then, as a PPM file
   -fast            run flat out, not in real time
   -trace <count>   print the first <count> instructions run, with the registers, in the
                    layout of MAME's debugger trace (to compare the two), then stop
@@ -5,5 +7,5 @@
                    scripts/tracecompare.py, so the two can be compared further
   -listing <dir>   write disassemblies of the four ROMs (the BIOS, the supervisory,
                    keyboard and sound processors') to that directory, and stop
-  -type <text>     type that on the keyboard (\n is RETURN), after -typedelay seconds
+  -type <text>     type that on the keyboard (\n is RETURN, \c SYS CONFIG), after -typedelay seconds
                    of machine time (default 60)
