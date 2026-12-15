@@ -42,7 +42,7 @@ Hardware facts are in `hardware.md`.
 - **Run two microcontrollers' real ROMs** (supervisory 8042, keyboard 8749)
   on an MCS-48 core, rather than imitating them. Their protocols with the 80186
   are not documented; their ROMs are 2K each and the core is small. Later
-  (stage 13), once the machine boots, the two can be replaced together by code
+  (stage 14), once the machine boots, the two can be replaced together by code
   that does what they do, using a log of what passes between them and the 80186
   as the specification.
 - **Emulate what the sound 8042 does, not the 8042 itself.** The Developer's
@@ -139,7 +139,7 @@ Each stage ends with something that can be seen working.
   Log how fast each runs, and the time the three take together as a share of real
   time, so the headroom left for the display, GCP, floppy and sound is known
   before they are written. If it is too tight, decide then whether the MCS-48s go
-  on the second core, or the keyboard 8749 is replaced sooner (stage 13).
+  on the second core, or the keyboard 8749 is replaced sooner (stage 14).
 - Done when: a disassembly of the three ROMs reads as sensible code, and the
   three CPUs together run faster than real time on the board, with the share of a
   core they take recorded in `status.md`. The supervisory and keyboard ROMs are
@@ -258,7 +258,26 @@ Each stage ends with something that can be seen working.
 - README, install, getting started and limits documents, as the c65-emulator
   has.
 
-### 13. Replacing the supervisory and keyboard processors (later)
+### 13. Cartridges
+
+- The two slots: slot 1 at 80000-9FFFF, slot 2 at C0000-DFFFF (128K each).
+- ROM cartridges: an image file of up to 128K for each slot, read from the
+  storage (a directory on the PC, the SD card on the board). No real ROM
+  cartridge has been dumped, so the layout the BIOS looks for comes from the BIOS
+  (how it finds a cartridge and boots from it) and the Developer's Guide.
+- RAM (NVRAM) cartridges: 8K of battery-backed RAM, kept in a file and written
+  back after writes (as the disks are), so it survives a restart. Cartridges with
+  both RAM and ROM.
+- The BIOS's RAM cartridge commands from the guide's section 8 (format, get
+  entry, put entry, read, write) used as the check, with the file-structured
+  format of tables 8-1 and 8-2.
+- `-cart1` and `-cart2` on the PC. The disk menu also lets you put cartridges in
+  and take them out.
+- Document the slots and the cartridge header in `hardware.md`.
+- Done when: the BIOS finds a cartridge image and starts it, and a RAM
+  cartridge formatted through the BIOS keeps its files after a restart.
+
+### 14. Replacing the supervisory and keyboard processors (later)
 
 Done only after DOS and the applications run (stage 11), when the real ROMs
 have shown what they do. The two go together: with both replaced, the serial
@@ -287,34 +306,12 @@ line between them is no longer needed, and the only interface left is the
 - Done when: the logs match for all of the above, and DOS, SYS CONFIG and
   Lumena behave the same with either.
 
-### 14. Extras (optional)
+### 15. Extras (optional)
 
 - RS-232 module (an 8250) on the UEXT connector / a TCP port.
 - Parallel printer module to a file.
 - The real time clock set from the host's clock.
 - Flat out mode.
-
-### 15. Cartridges
-
-Can be done any time after stage 7. The stage numbers above are kept, as the
-documents refer to them.
-
-- The two slots: slot 1 at 80000-9FFFF, slot 2 at C0000-DFFFF (128K each).
-- ROM cartridges: an image file of up to 128K for each slot, read from the
-  storage (a directory on the PC, the SD card on the board). No real ROM
-  cartridge has been dumped, so the layout the BIOS looks for comes from the BIOS
-  (how it finds a cartridge and boots from it) and the Developer's Guide.
-- RAM (NVRAM) cartridges: 8K of battery-backed RAM, kept in a file and written
-  back after writes (as the disks are), so it survives a restart. Cartridges with
-  both RAM and ROM.
-- The BIOS's RAM cartridge commands from the guide's section 8 (format, get
-  entry, put entry, read, write) used as the check, with the file-structured
-  format of tables 8-1 and 8-2.
-- `-cart1` and `-cart2` on the PC. The disk menu also lets you put cartridges in
-  and take them out.
-- Document the slots and the cartridge header in `hardware.md`.
-- Done when: the BIOS finds a cartridge image and starts it, and a RAM
-  cartridge formatted through the BIOS keeps its files after a restart.
 
 ## Risks
 
@@ -356,7 +353,7 @@ documents refer to them.
 - **No demos and no test programs** to begin with (see Rules).
 - **Sound by function**: the sound 8042 is a synthesiser, not a running ROM.
 - **The supervisory and keyboard processors**: their real ROMs run; replacing
-  them together is stage 13, later.
+  them together is stage 14, later.
 
 ## Useful references
 

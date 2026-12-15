@@ -282,7 +282,7 @@ python3 source/scripts/tracecompare.py compare mame.txt ours.txt
 
 All in `plan.md`'s Decisions; in short : sound is emulated by function (a
 synthesiser, not the sound 8042's ROM); the supervisory and keyboard processors
-run their real ROMs, replacing them together is stage 13; the full machine
+run their real ROMs, replacing them together is stage 14; the full machine
 (256K, two floppies, stereo module); IMD disks converted by a script; the IBM
 trap kept as stage 8.
 
