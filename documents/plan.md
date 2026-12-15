@@ -421,7 +421,7 @@ is made of, and how it is installed, from the SDK's notes and what is found here
   the IBM trap (stage 8) would have to catch. Its drawing could then use the GCP.
 - The mouse : either a serial module (stage 17) with a Mouse Systems mouse on it, or
   VisiOn's mouse driver replaced by one that asks the Mindset's BIOS (INT EEH, AH=1FH).
-  Whichever is less work : it only has to run on the emulator.
+  The second is the one to do, as it could run on a real Mindset with its own mouse.
 - It is known not to run on an IBM PC AT or in most emulators, so expect it to depend on the
   PC's hardware and timing.
 - Its disks are encrypted and copy protected. VisiOn itself is still somebody's copyright
@@ -471,9 +471,11 @@ is made of, and how it is installed, from the SDK's notes and what is found here
   each track's sector IDs (so copy protected layouts work), and plain 160K-360K
   images by their size; written disks are saved in the form they were read
   (changed). `imdtoimg.py` is not needed.
-- **Only the emulator**: no hardware will be made for a real Mindset, so nothing made here
-  (the hard drive, cartridges, VisiOn) has to run on one. Such things may use traps to the
-  emulator.
+- **No hardware**: none will be made for a real Mindset, so what would need some (the hard
+  drive, cartridges) only has to run on the emulator, and may use traps to it.
+- **VisiOn is software**: it might run on a real Mindset, so the port uses only what one has
+  (its BIOS, its display, its mouse), with no traps to the emulator in VisiOn itself. The
+  hard drive under it is reached through DOS, so it can be whatever the machine has.
 - **The IBM trap**: kept, as stage 8, after DOS.
 - **No demos and no test programs** to begin with (see Rules).
 - **Sound by function**: the sound 8042 is a synthesiser, not a running ROM.
