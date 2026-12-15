@@ -320,10 +320,20 @@ Each stage ends with something that can be seen working.
 A hard drive for DOS, without emulating the Mindset's real one : no controller, its ports or
 its timing. The emulator does the work itself, when DOS asks for sectors.
 
-- The way in : DOS reads and writes a disk by sector number through a block device driver. So a
-  small driver of our own (loaded by CONFIG.SYS), whose requests are handed to the emulator
-  by one port nothing else uses. The emulator copies the sectors straight to or from memory.
-  Nothing in DOS or the BIOS is patched.
+It should work by patching the BIOS, with extra code or with opcodes that trap to the emulator,
+so that no CONFIG.SYS is needed.
+
+- The patch is made by the emulator to its own copy of the BIOS as it starts. The ROM file is
+  left as it is, and with no hard drive image nothing is patched.
+- The trap : an opcode the 80186 doesn't have, at a place in the BIOS only (anywhere else it is
+  still the 80186's undefined opcode, interrupt 6). The emulator sees it, does the work on the
+  registers and memory (the sectors copied straight to or from the image), and goes on.
+- INT 13H is the natural place : the fixed disk's drive numbers (80H on) go to the trap, and the
+  floppies' to the BIOS as before. Programs that use INT 13H for a hard disk then work too.
+- DOS must also make a drive C of it. First find out, from IO.SYS on the MS-DOS 2.00 and 2.11
+  disks, how it counts its drives and whether it asks INT 13H for a hard disk. If it does,
+  that is all that is needed. If not, the patched BIOS has to add a block device to DOS's list
+  once DOS has started : extra code in the BIOS's unused space, whose driver is the same trap.
 - What it holds : an image file on the storage (the SD card, or the PC), a FAT disk the PC's
   tools can read and write as well. MS-DOS 2.x has only 12 bit FATs, at most 4,084 clusters,
   so about 32MB with 8K clusters.
@@ -331,15 +341,16 @@ its timing. The emulator does the work itself, when DOS asks for sectors.
   no tools. MS-DOS 2.x has no way to add a drive by file (that came with 3.1), so the emulator
   would have to make up a FAT from the directory : harder, above all for writing. An image
   first.
-- Starting from it, with no floppy : see what the BIOS can start from (the load priority on the
-  SYS CONFIG screen is the cartridges and the disk), so perhaps from a cartridge (stage 14) that
-  loads DOS from the image.
-- Programs that use the real drive's controller or INT 13H won't see it. `format-hard-disk.imd`
-  shows the Mindset had one : see what DOS's own driver expects, in case ours can take its
-  place.
+- Starting from it, with no floppy : the patched BIOS reads the image's first sector when there
+  is no disk in drive A, as it does a floppy's. (The load priority on the SYS CONFIG screen is
+  only the cartridges and the disk.)
+- Programs that use the real drive's controller won't see it. `format-hard-disk.imd` shows the
+  Mindset had one : see how it reaches the drive, and whether DOS's own support for it can
+  be used.
 - `-hard <file>` on the PC, `mindset/hard.img` on the board, and the disk menu and `control.py`
-  show it. The driver goes on a disk in `software`, with its source.
-- Done when: DOS has a drive C, files copied to it are there after a restart and can be read by
+  show it.
+- It is only for the emulator : a real Mindset can't use it, having no trap.
+- Done when: DOS has a drive C with no CONFIG.SYS, it starts from it with no floppy, files copied to it are there after a restart and can be read by
   the PC, and programs run from it.
 
 ### 16. Replacing the supervisory and keyboard processors (later)
@@ -387,6 +398,15 @@ Port VisiCorp's VisiOn (the first graphical desktop for the PC, 1983) and its ap
 to the Mindset, using https://git.sr.ht/~nkali/vision-sdk : its notes on how VisiOn works
 (`note/index.md`, and the `braindump`), and the tools and sample application it links to
 (https://git.sr.ht/~nkali/vision-homebrew-test-app).
+
+The applications are to be redesigned so that they can be started from the hard disk, and if
+possible there is to be a cartridge version too, with the operating system and the rest on a
+cartridge.
+
+- The cartridge version : the two slots have 128K each, 256K in all (stage 14). Add up VisiOn's
+  own files first, to see what fits : it loads and drops pieces of its programs as it runs, so
+  they might be read from the cartridge in place of the disk, with the documents on the hard
+  disk or a RAM cartridge.
 
 - What VisiOn wants, from those notes : an IBM PC XT with a hard disk, a 640 x 200 display,
   and a Mouse Systems mouse on COM1, by interrupts (IRQ4). Find out how much memory it
