@@ -161,7 +161,7 @@ FIXES = [
 COMMAND = re.compile(r"^([A-Z][A-Za-z0-9 /,\-'&()~]+?)\s+--\s+Int\.?\s*([0-9A-FOlIBHaD]{2,3})\s*,?\s*\(A[HRB]\)\s*=\s*([0-9A-FOlIBHaD]{2,3})\b(.*)$")
 INTERRUPT = re.compile(r"^([A-Z][A-Za-z /\-]+?)\s*[·]?\s*--\s*Interrupt\s*[·]?\s*([0-9A-FOlIBHaD]{2,3})\b(.*)$")
 SECTION = re.compile(r"^(Section \d+|Appendix [A-Z])$")
-PAGE_NUMBER = re.compile(r"^\s*([0-9A-Z]{1,2}-\s?\d{1,2}|[ivx]+|\d{1,3})\s*$")     # 4-28, A-3, vii, 12
+PAGE_NUMBER = re.compile(r"^\s*([0-9A-Z]{1,2}-\s?[0-9lI]{1,2}|[ivx]+|\d{1,3})\s*[./•·,'`~]*\s*$")  # 4-28, A-l, 4-59 ./
 LABEL = re.compile(r"^([A-Z][A-Za-z ]{2,20}):\s+(\S.*)$")                           # "Function:      text"
 LABEL_ALONE = re.compile(r"^([A-Z][A-Za-z ]{2,20}):\s*$")
 REGISTER = re.compile(r"^(\((?:[A-Z]{2}|[A-Z]{2}:\[?[A-Z]{2}\]?|ES:\[[A-Z]{2}\])\))\s+(\S.*)$")   # "(AL)  is ..."
@@ -248,8 +248,9 @@ def pages_of(text):
             first, last, caption, box = FIGURES[number]                             # for its caption.
             lines = lines[:first] + ["", "\x01" + caption, ""] + lines[last + 1:]
             lines = [line for line in lines if not CAPTION.match(line.strip()) or not line.strip().startswith("Figure")]
-        while lines and lines[-1].strip() == "":                                    # The page number at
-            lines.pop()                                                             # the foot.
+        while lines and (lines[-1].strip() == "" or                                 # The page number at
+                         not re.search(r"[A-Za-z0-9]", lines[-1])):                 # the foot (and specks
+            lines.pop()                                                             # after it).
         if lines and PAGE_NUMBER.match(lines[-1]):
             lines.pop()
         body.append(lines)
