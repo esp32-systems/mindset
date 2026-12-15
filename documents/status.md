@@ -373,7 +373,7 @@ the trap handler, the sound processor's interface).
 ## Next
 
 **Stage 17**, VisiOn, which has its own plan, `plangui.md` (its work in `vision/`).
-Under way : VisiOn (ToastyTech's installed copy, in `downloads/vision`, not committed) starts
+Under way : VisiOn (ToastyTech's installed copy, in `software/vision`) starts
 from the hard disk in 256K, draws through the IBM mode as it is, and has the Mindset's mouse
 through `vision/drivers/mouse.s` (an INT 33H driver) ; Word starts and takes text. Set up by
 `vision/tools/install.py` ; `plangui.md` has what is done and what is next (step 3, finding

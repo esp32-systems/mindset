@@ -11,11 +11,11 @@
 # *******************************************************************************************
 # *******************************************************************************************
 #
-#       install.py <visionzip.zip or a directory of it> <hard disk directory> [--at]
+#       install.py <hard disk directory> [--from <visionzip.zip or a directory>] [--at]
 #
-#       VisiOn is not in this repository (it is still somebody's copyright) : this takes a
-#       copy of the installed program (ToastyTech's visionzip.zip : VISION.EXE, VISIONAT.EXE
-#       and the directory VISI_ON) and puts it on the hard disk with :
+#       This takes the installed program (software/vision in this repository, unless --from
+#       says otherwise : ToastyTech's installed, unprotected copy, VISION.EXE, VISIONAT.EXE and
+#       the directory VISI_ON, as it was) and puts it on the hard disk with :
 #
 #       -   VISION.EXE set to use a mouse driver (INT 33H). VisiOn has four kinds of mouse,
 #           a word at offset 6 of its program (file offset 206H) choosing : 0 none, 1 and 2
@@ -40,6 +40,7 @@ MOUSE_TYPE_OFFSET = 0x206                                                       
 MOUSE_DRIVER = 3                                                                    # INT 33H.
 HERE = os.path.dirname(os.path.abspath(__file__))
 DRIVER = os.path.join(HERE,"..","build","MOUSE.COM")
+SOURCE = os.path.join(HERE,"..","..","software","vision")                          # The copy in the repository.
 
 def readFiles(source):
     """The files of the installed VisiOn, from the zip or a directory : { name : bytes }, the
@@ -68,8 +69,8 @@ def setMouse(program):
 
 def main():
     parser = argparse.ArgumentParser(description = "Put VisiOn, set up for the Mindset, on a hard disk.")
-    parser.add_argument("source",help = "visionzip.zip, or a directory with its files")
     parser.add_argument("disk",help = "the hard disk's directory (such as storage/hd0)")
+    parser.add_argument("--from",dest = "source",default = SOURCE,help = "visionzip.zip, or a directory with its files (software/vision)")
     parser.add_argument("--at",action = "store_true",help = "use VISIONAT.EXE")
     args = parser.parse_args()
 
