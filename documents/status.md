@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 16.
+Last updated: 15th December 2026, stages 17 and 18 under way.
 
 ## Done
 
@@ -386,6 +386,36 @@ through `vision/drivers/mouse.s` (an INT 33H driver) ; Word starts and takes tex
 board, but Calc has problems there, so it is an option only. Calc and Graph work at 640 x
 200. Set up by `vision/tools/install.py` ; `plangui.md` has what is done and what is next
 (the applications, step 5).
+
+**Stage 18**, the extras, alongside. Done : flat out while a disk is used (`94099ea`).
+Tried and taken back, at the user's word : the board's HDMI at 640 x 480 (24MHz, 762 x 525,
+59.99Hz : it built and the bridge took it, but it is not wanted). Not to do : making the IBM
+trap an IBM keyboard (INT 9, port 60H), which booters such as MS Flight Simulator need.
+
+Under way : **the RS-232 module**. Nothing written yet ; what is known, so far :
+
+- The module is an INS8250 UART (the ISV Toolkit Guide, App. Note RS232-001 ; MAME agrees),
+  its registers on the bay's even bytes : register n at bay + 2n, mirrored through the
+  bay's 64 bytes. Its ID byte is 73H (5FH is the 300 baud modem, 3FH another serial
+  module), bit 7 the UART's interrupt.
+- The BIOS (F800:0236) finds the serial modules (73H or 5FH) in the six bays and keeps
+  their bases at 0040:0000 (as the PC's COM ports), and the printers (70H) at 0040:0008 ;
+  the IDs of all six bays at BBE8:3F65. Then INT3 is made level triggered (FF3E = 12H).
+- The serial routines are F800:1847-1AE5 (each finds the base by 1ACC). F800:19FE is the
+  interrupt service, for up to 3 : it reads the IIR (base + 4) ; 04 is a byte received
+  (LSR base + 0AH, then RBR base + 0, into the buffer set by the guide's "Set Input
+  Buffer"), else the next byte of the output buffer goes to THR. It is called from the
+  INT0 handler (F800:0E64 : the FDC and IBM trap's interrupt) when BBE8:3F6F bit 0 is set
+  (by 196D, when interrupts are enabled). So the module's interrupt is very likely on INT0,
+  shared with the FDC and the trap : still to confirm.
+- The IBM trap sends 03F8-03FF and 02F8-02FF to COM1 / COM2's module (bit 3 of the MCR
+  inverted, as the guide says).
+- Still to find : the UART's clock (from the divisors the BIOS's INT 14H writes : MAME
+  guesses 1.5MHz, the PC's is 1.8432MHz). The host side exists : `COMUartSetup / Write /
+  Read` (the board's UEXT UART ; `-uart`, TCP 6511, on the PC).
+- To check it : GW-BASIC's OPEN "COM1:", and INT 14H, against a TCP terminal.
+
+Then the parallel printer module (ID 70H), to a file.
 
 The supervisory 8042 starts with valid settings, Monitor chosen unless `mindset.cfg` says
 otherwise, so the BIOS no longer stops at the SYS CONFIG screen : it shows its MINDSET logo, or boots the
