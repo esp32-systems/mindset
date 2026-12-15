@@ -12,6 +12,7 @@ itself, as it was, is in `software/vision`.
 | --- | --- |
 | `drivers/mouse.s` | `MOUSE.COM` : a mouse driver (INT 33H) that gives VisiOn the Mindset's own mouse, from its BIOS (INT EEH, AH=1FH). It uses only what a real Mindset has. |
 | `tools/install.py` | Puts VisiOn on a hard disk, set up for the Mindset. |
+| `tools/hires.py` | The changes for 640 x 400 (`install.py --hires`), and how VisiOn draws. |
 | `Makefile` | Builds `build/MOUSE.COM` (GNU as and ld : nothing else is needed). |
 
 ## Running it
@@ -24,7 +25,8 @@ MSCMOUSE.COM, a mouse driver for another mouse, is left out.)
 1. `make` here, for `build/MOUSE.COM`.
 2. A hard disk with MS-DOS 2.11 on it : a directory `hd0` in the emulator's storage, with
    DOS's files (`control.py dall` copies a DOS disk into one ; see `documents/gettingstarted.md`).
-3. `python3 tools/install.py <storage>/hd0` (`--from` takes another copy, a zip or a directory).
+3. `python3 tools/install.py <storage>/hd0` (`--from` takes another copy, a zip or a directory ;
+   `--hires` makes it 640 x 400).
 4. Start the emulator with that storage and no floppy : DOS starts from C. Type `VON`.
    For the board, copy what `install.py` made to `hd0` on its SD card (`control.py put`),
    and reset it.
@@ -39,7 +41,15 @@ would run `VISION.EXE` first.)
 - VisiOn starts in the Mindset's 256K, from the hard disk.
 - The display works as it is : VisiOn draws into a CGA's memory at B8000 itself, and the
   Mindset's IBM mode shows that.
-- The mouse works, through `MOUSE.COM` : pointing, the highlights, and clicking.
+- Or in the Mindset's own 640 x 400 mode (`--hires`) : twice the lines, the windows and menus
+  laid out over all of them, text half as tall and very clear. VisiOn's pictures (Word's logo)
+  are made for 200 lines, so they are squashed. On a real Mindset it is interlaced, and
+  flickers. `tools/hires.py` says what is changed, and why it is so little : VisiOn has one
+  general bit blitter, and the Mindset's 400 line layout can be described to it as a CGA's
+  with different numbers.
+- The mouse works, through `MOUSE.COM` : pointing, the highlights, and clicking. It uses one
+  connector (the first that moves as only a mouse can, or `MOUSE A` / `MOUSE B`) ; `MOUSE H`
+  is for 400 lines.
 - The keyboard works.
 - Word starts, and takes text ; Calc starts.
 - It runs on the board the same.

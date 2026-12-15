@@ -133,6 +133,19 @@ way, emulator only) or, for a real Mindset, with a driver that draws in the Mind
   level layer in `VISION.EXE` (the ROPs, and the code it makes for each font) : the next
   thing is to find that, and see whether drawing in the Mindset's own way (the GCP, its own
   640 x 200 mode) is worth putting in its place, for speed.
+- **640 x 400 done** (`install.py --hires`, `vision/tools/hires.py`). All the drawing is in
+  `VISION.EXE` : one general bit blitter, for which every bitmap is two banks (even rows, odd
+  rows), so the Mindset's 400 lines one after another are a "CGA" with 160 bytes a row pair
+  and a bank of 80. The screen descriptor, the blitter's row bytes (doubled for the screen,
+  in padding at 8D92), and the few places that know the CGA by heart (saving under menus,
+  the pointer, the mouse limits, the mode set) are changed ; and in the OS
+  (`SEG00000.VOS`, encrypted by a simple XOR, keys from `VISION.EXE`'s header) the
+  Services application's screen and the command bar's place. Runs on the PC and the board :
+  Word starts, takes text, and FULL fills the screen. VisiOn's fonts and pictures are for
+  200 lines, so text is half the height and pictures are squashed.
+- Still to look at : colour (two colours from the palette are easy ; more would need
+  VisiOn's drawing changed, and its applications have no colours to ask for), and whether
+  drawing through the GCP would be faster than the 80186.
 
 ### 4. The mouse (done)
 

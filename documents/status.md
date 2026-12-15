@@ -375,9 +375,10 @@ the trap handler, the sound processor's interface).
 **Stage 17**, VisiOn, which has its own plan, `plangui.md` (its work in `vision/`).
 Under way : VisiOn (ToastyTech's installed copy, in `software/vision`) starts
 from the hard disk in 256K, draws through the IBM mode as it is, and has the Mindset's mouse
-through `vision/drivers/mouse.s` (an INT 33H driver) ; Word starts and takes text. Set up by
-`vision/tools/install.py` ; `plangui.md` has what is done and what is next (step 3, finding
-VisiOn's drawing layer).
+through `vision/drivers/mouse.s` (an INT 33H driver) ; Word starts and takes text. With
+`--hires` it uses the Mindset's 640 x 400 mode (`vision/tools/hires.py`), on the PC and the
+board. Set up by `vision/tools/install.py` ; `plangui.md` has what is done and what is next
+(the applications, step 5).
 
 The supervisory 8042 starts with valid settings, Monitor chosen unless `mindset.cfg` says
 otherwise, so the BIOS no longer stops at the SYS CONFIG screen : it shows its MINDSET logo, or boots the

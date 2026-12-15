@@ -29,7 +29,10 @@
 #      keyboard sends the mice (whenever the mouse moves) : so the pointer would drift up
 #      and to the left. A joystick's X and Y are always the same byte (its switches in each),
 #      so the first connector whose X and Y differ is a mouse, and from then on that one is
-#      used ; until then nothing moves. "MOUSE A" or "MOUSE B" chooses one instead. (The
+#      used ; until then nothing moves. "MOUSE A" or "MOUSE B" chooses one instead.
+#
+#      "MOUSE H" is for VisiOn in 640 x 400 (vision/tools/install.py --hires) : the position
+#      goes down to 399 rather than 199. (Letters may be put together : "MOUSE BH".) (The
 #      emulator's mouse is B, the right, as the Service Manual's diagnostics want it.)
 #
 #      The other calls a program might make are answered as simply as they can be : 1 and 2
@@ -73,6 +76,7 @@ buttons:
         .word   0                                   # Bit 0 left, bit 1 right : as last read.
 connector:
         .byte   0                                   # 0 not known yet, 1 A, 2 B.
+bottom: .word   199                                 # The lowest line : 199, or 399 for "H".
 
 # -------------------------------------------------------------------------------------------
 #
@@ -105,9 +109,11 @@ fnReset:
         mov     word ptr cs:[minX], 0
         mov     word ptr cs:[maxX], 639
         mov     word ptr cs:[minY], 0
-        mov     word ptr cs:[maxY], 199
+        mov     ax, cs:[bottom]
+        mov     cs:[maxY], ax
+        shr     ax, 1
         mov     word ptr cs:[mouseX], 320
-        mov     word ptr cs:[mouseY], 100
+        mov     cs:[mouseY], ax
         pop     si
         pop     dx
         pop     cx
@@ -252,10 +258,10 @@ haveBIOS:
         jmp     sayAndExit
 
 notThere:
-        mov     si, 0x81                            # The command line : A or B chooses the
-1:      lodsb                                       # connector (the first letter that isn't
-        cmp     al, ' '                             # a space).
-        je      1b
+        mov     si, 0x81                            # The command line, to its end (0DH) : A
+1:      lodsb                                       # or B chooses the connector, H the 400
+        cmp     al, 0x0D                            # lines.
+        je      4f
         and     al, 0xDF                            # (Upper case.)
         cmp     al, 'A'
         jne     2f
@@ -263,7 +269,13 @@ notThere:
 2:      cmp     al, 'B'
         jne     3f
         mov     byte ptr [connector], 2
-3:      mov     ah, 0x1F                            # Forget the movement so far.
+3:      cmp     al, 'H'
+        jne     1b
+        mov     word ptr [bottom], 399
+        mov     word ptr [maxY], 399
+        mov     word ptr [mouseY], 200
+        jmp     1b
+4:      mov     ah, 0x1F                            # Forget the movement so far.
         int     0xEE
         mov     dx, offset handler                  # INT 33H is now this (DS = CS).
         mov     ax, 0x2533

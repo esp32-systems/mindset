@@ -11,7 +11,7 @@
 # *******************************************************************************************
 # *******************************************************************************************
 #
-#       install.py <hard disk directory> [--from <visionzip.zip or a directory>] [--at]
+#       install.py <hard disk directory> [--from <visionzip.zip or a directory>] [--at] [--hires]
 #
 #       This takes the installed program (software/vision in this repository, unless --from
 #       says otherwise : ToastyTech's installed, unprotected copy, VISION.EXE, VISIONAT.EXE and
@@ -26,6 +26,10 @@
 #       -   VON.BAT, which starts the two : type VON at the C> prompt. (Not VISION.BAT :
 #           DOS would run VISION.EXE first.)
 #
+#       --hires changes VisiOn to use the Mindset's 640 x 400 mode, rather than the CGA's
+#       640 x 200 : VISION.EXE and VISI_ON\SEG00000.VOS are changed (tools/hires.py says how),
+#       and VON.BAT loads the driver as MOUSE H, for 400 lines.
+#
 #       --at takes VISIONAT.EXE (the one changed to run on an AT) in place of VISION.EXE.
 #       The Mindset's 80186 is nearer an XT, so the plain one is the default.
 #
@@ -35,6 +39,7 @@
 # *******************************************************************************************
 
 import os,sys,shutil,zipfile,struct,argparse
+import hires
 
 MOUSE_TYPE_OFFSET = 0x206                                                           # The word that says which mouse.
 MOUSE_DRIVER = 3                                                                    # INT 33H.
@@ -72,6 +77,7 @@ def main():
     parser.add_argument("disk",help = "the hard disk's directory (such as storage/hd0)")
     parser.add_argument("--from",dest = "source",default = SOURCE,help = "visionzip.zip, or a directory with its files (software/vision)")
     parser.add_argument("--at",action = "store_true",help = "use VISIONAT.EXE")
+    parser.add_argument("--hires",action = "store_true",help = "640 x 400, not 640 x 200")
     args = parser.parse_args()
 
     if not os.path.isfile(DRIVER):
@@ -81,9 +87,12 @@ def main():
     if program is None:
         sys.exit("No VISION.EXE in " + args.source)
     try:
+        if args.hires:                                                              # (The keys come from the
+            files["VISI_ON/SEG00000.VOS"] = hires.patchOS(files["VISI_ON/SEG00000.VOS"],program)
+            program = hires.patchProgram(program)                                   # unchanged program.)
         program = setMouse(program)
-    except ValueError as e:
-        sys.exit(str(e))
+    except (ValueError,KeyError) as e:
+        sys.exit("Can't change it : " + str(e))
 
     os.makedirs(os.path.join(args.disk,"VISI_ON"),exist_ok = True)
     count = 0
@@ -93,8 +102,9 @@ def main():
             count += 1
     open(os.path.join(args.disk,"VISION.EXE"),"wb").write(program)
     shutil.copyfile(DRIVER,os.path.join(args.disk,"MOUSE.COM"))
-    open(os.path.join(args.disk,"VON.BAT"),"wb").write(b"MOUSE\r\nVISION\r\n")
-    print("VisiOn put in %s : VISION.EXE (a mouse driver), MOUSE.COM, VON.BAT and %d files in VISI_ON." % (args.disk,count))
+    open(os.path.join(args.disk,"VON.BAT"),"wb").write(b"MOUSE H\r\nVISION\r\n" if args.hires else b"MOUSE\r\nVISION\r\n")
+    print("VisiOn put in %s : VISION.EXE (a mouse driver%s), MOUSE.COM, VON.BAT and %d files in VISI_ON." %
+          (args.disk,", 640 x 400" if args.hires else "",count))
     print("Type VON at the C> prompt.")
 
 if __name__ == "__main__":
