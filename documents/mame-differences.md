@@ -35,5 +35,5 @@ as stages are done.
 | What | Stage |
 | --- | --- |
 | The time a GCP transfer takes (it is instant) | later |
-| The sound 8042 (82A0-82A3) : the BIOS waits on it for about 40 seconds | 9 |
+| The sound 8042 (82A0-82A3) : always ready, and silent | 9 |
 | The module bays (8080-81FF), the mouse and the joystick (the 8749 reads no movement and nothing pressed) | 10 |

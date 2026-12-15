@@ -190,7 +190,7 @@ Last updated: 15th December 2026, during stage 7.
   Test Failed", so no "Press any key" either), and the BIOS goes on to draw the
   Mindset System Configuration screen itself (TV / Monitor, Beeper, Program
   Load Priority, screen position, time, "RAM = 256k bytes", "Power Fail" : the
-  clock isn't written, stage 10's area). Board : real time, 72% busy.
+  clock isn't written, stage 11). Board : real time, 72% busy.
 - `documents/developers-guide.pdf` : the Software Developer's Guide as a clean PDF
   (A4, 125 pages, contents, bookmarks, mixed case headings, the figures cut from the scan), made from the OCR text (`downloads/docs/Mindset_Software_Developers_Guide.txt`)
   by `scripts/guide_convert.py` : flowing paragraphs, headings and a
@@ -266,8 +266,16 @@ Last updated: 15th December 2026, during stage 7.
   9, 0, 9, 0 and `INP(&H201)` 240, all as the BIOS's routines say.
 - Running from `msdos-2.00.imd` (start DOS, change the disk, then the program's
   name) : Norton's NU, GW-BASIC (`basica`), 4-Point Graphics (`4point`), Designer.
-- Vyper starts, unpatched : its title screen shows, and after a key it waits for
-  the sound 8042 (82A2) for ever, so stage 9 is next for it.
+- **The sound 8042's stub now says it is ready** (82A2 reads 00). It read FF, "busy",
+  so the BIOS waited 0.8 seconds for each sound command : GW-BASIC took 90 seconds
+  longer to start. On the board BASIC now starts in under 12 seconds, and
+  `INP(&H3DA)` works there too.
+- Vyper runs, unpatched : its title, then after a key the game's view and cockpit
+  (silent ; not played yet).
+- **Disk speed** : DOS's prompt comes 9.4 seconds after ALT-RESET ; with the 8272's own
+  delays (seeks, head load) taken out, 8.2. The rest is the BIOS's and DOS's own code
+  and waits, so only running the whole machine faster would help : easy on the PC
+  (about 35 times), but the board is 73% busy, so at most 1.4 times there.
 
 ## Disassemblies
 
@@ -280,8 +288,7 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 9**, the sound : the BIOS waits 40 seconds for the sound 8042 at each
-start, and Vyper (`software/vyper.imd`) stops on it after its title. Every start shows
+**Stage 9**, the sound. Every start shows
 the SYS CONFIG screen ("Power Fail" : the clock isn't written) ; ALT-RESET
 (`\r` in `-type`) leaves it.
 
@@ -352,7 +359,7 @@ python3 source/scripts/tracecompare.py compare mame.txt ours.txt
 
 All in `plan.md`'s Decisions; in short : sound is emulated by function (a
 synthesiser, not the sound 8042's ROM); the supervisory and keyboard processors
-run their real ROMs, replacing them together is stage 14; the full machine
+run their real ROMs, replacing them together is stage 15; the full machine
 (256K, two floppies, stereo module); IMD disks read directly; the IBM
 trap kept as stage 8.
 

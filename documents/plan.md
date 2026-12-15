@@ -42,7 +42,7 @@ Hardware facts are in `hardware.md`.
 - **Run two microcontrollers' real ROMs** (supervisory 8042, keyboard 8749)
   on an MCS-48 core, rather than imitating them. Their protocols with the 80186
   are not documented; their ROMs are 2K each and the core is small. Later
-  (stage 14), once the machine boots, the two can be replaced together by code
+  (stage 15), once the machine boots, the two can be replaced together by code
   that does what they do, using a log of what passes between them and the 80186
   as the specification.
 - **Emulate what the sound 8042 does, not the 8042 itself.** The Developer's
@@ -140,7 +140,7 @@ Each stage ends with something that can be seen working.
   Log how fast each runs, and the time the three take together as a share of real
   time, so the headroom left for the display, GCP, floppy and sound is known
   before they are written. If it is too tight, decide then whether the MCS-48s go
-  on the second core, or the keyboard 8749 is replaced sooner (stage 14).
+  on the second core, or the keyboard 8749 is replaced sooner (stage 15).
 - Done when: a disassembly of the three ROMs reads as sensible code, and the
   three CPUs together run faster than real time on the board, with the share of a
   core they take recorded in `status.md`. The supervisory and keyboard ROMs are
@@ -248,21 +248,38 @@ Each stage ends with something that can be seen working.
   gamepad (or the numeric keypad) as the joystick.
 - Done when: Lumena and Designer can be drawn in with the mouse.
 
-### 11. The board
+### 11. The real time clock
+
+- The supervisory 8042 keeps the clock, and its ROM is already run, so the time
+  counts now ; but every start is as if its battery had failed : "Power Fail" on
+  the SYS CONFIG screen, the date back at the start, and ALT-RESET needed before
+  a disk boots.
+- First, from the 8042's ROM and the BIOS (INT 1AH, the SYS CONFIG screen) : the
+  commands that read and set the clock and the settings, where the 8042 keeps them
+  in its RAM, and how it decides the power has failed. Write them into
+  `hardware.md`.
+- Set the clock from the host's at start : the PC's clock ; on the board, the
+  ESP32's if it has been set (`control.py` gets a command to set it from the PC).
+- Keep the 8042's settings (TV or monitor, beeper, load priority, screen position)
+  in a file on the storage, so that they last, as the battery made them.
+- Done when: "Power Fail" doesn't show, the machine boots a disk without ALT-RESET,
+  DOS's DATE and TIME are right, and the settings last over a restart.
+
+### 12. The board
 
 - Run it on the ESP32-P4-PC: speed, frame pacing, sound, USB, SD card.
 - Measure, and tune the 80186 core (decode tables, keeping hot state in
   registers, IRAM placement) until it keeps up.
 - Done when: DOS and Lumena run at full speed on the board.
 
-### 12. Cross development and documents
+### 13. Cross development and documents
 
 - `control.py` (from the c65-emulator): files, disks, typing, reading memory,
   loading and running a program.
 - README, install, getting started and limits documents, as the c65-emulator
   has.
 
-### 13. Cartridges
+### 14. Cartridges
 
 - The two slots: slot 1 at 80000-9FFFF, slot 2 at C0000-DFFFF (128K each).
 - ROM cartridges: an image file of up to 128K for each slot, read from the
@@ -281,9 +298,9 @@ Each stage ends with something that can be seen working.
 - Done when: the BIOS finds a cartridge image and starts it, and a RAM
   cartridge formatted through the BIOS keeps its files after a restart.
 
-### 14. Replacing the supervisory and keyboard processors (later)
+### 15. Replacing the supervisory and keyboard processors (later)
 
-Done only after DOS and the applications run (stage 11), when the real ROMs
+Done only after DOS and the applications run (stage 12), when the real ROMs
 have shown what they do. The two go together: with both replaced, the serial
 line between them is no longer needed, and the only interface left is the
 80186's, at 8280-8283.
@@ -310,12 +327,11 @@ line between them is no longer needed, and the only interface left is the
 - Done when: the logs match for all of the above, and DOS, SYS CONFIG and
   Lumena behave the same with either.
 
-### 15. Extras (optional)
+### 16. Extras (optional)
 
 - RS-232 module (an 8250) on the UEXT connector / a TCP port.
 - Parallel printer module to a file.
-- The real time clock set from the host's clock.
-- Flat out mode.
+- Flat out mode (perhaps only while a disk is being used : see `status.md`, Disk speed).
 - Consider a 640 x 480 display mode on the board (HDMI) in place of 1280 x 720 :
   the 640 x 400 picture one row a line, with 40 black rows above and below. Less
   to draw and no uneven 3-row scaling of the 400 line modes; check monitors and
@@ -327,7 +343,7 @@ line between them is no longer needed, and the only interface left is the
 ## Risks
 
 - **The 80186 core's speed on the board.** It is the most work per emulated
-  instruction of anything so far. Measure at stage 1, not stage 11.
+  instruction of anything so far. Measure at stage 1, not stage 12.
 - **Undocumented custom chips.** The display processor and GCP are known only
   from the guide's BIOS level description and MAME's partial work. The BIOS
   disassembly is the real specification; collision, clipping and right to left
@@ -367,7 +383,7 @@ line between them is no longer needed, and the only interface left is the
 - **No demos and no test programs** to begin with (see Rules).
 - **Sound by function**: the sound 8042 is a synthesiser, not a running ROM.
 - **The supervisory and keyboard processors**: their real ROMs run; replacing
-  them together is stage 14, later.
+  them together is stage 15, later.
 
 ## Useful references
 
