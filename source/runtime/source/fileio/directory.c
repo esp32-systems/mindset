@@ -11,6 +11,7 @@
 
 #include "runtime.h"
 #include "sys/stat.h"
+#include "time.h"
 #include "dirent.h"
 #include "errno.h"
 
@@ -79,6 +80,10 @@ int32_t FSReadDirectory(int32_t handle,FSOBJECTINFO *fso) {
     if (fstatat(dirfd(*ppDir),next->d_name,&info,0) != 0) return FSMapErrorCode();  // Get its details, relative to the directory.
     #endif
     strcpy(fso->name,next->d_name);
+    struct tm *when = localtime(&info.st_mtime);                                    // When, as the board's FAT has it.
+    fso->modified = (when == NULL || when->tm_year < 80) ? (1 << 21) | (1 << 16) :
+                    ((uint32_t)(when->tm_year - 80) << 25) | ((uint32_t)(when->tm_mon + 1) << 21) | ((uint32_t)when->tm_mday << 16) |
+                    ((uint32_t)when->tm_hour << 11) | ((uint32_t)when->tm_min << 5) | ((uint32_t)when->tm_sec / 2);
     fso->isDirectory = S_ISDIR(info.st_mode);                                       // Directory flag.
     fso->size = fso->isDirectory ? 0 :                                              // Size of file, as on the board's FAT
                     (info.st_size > UINT32_MAX ? UINT32_MAX : (uint32_t)info.st_size);  // (which cannot be over 4GB).

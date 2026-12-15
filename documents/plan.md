@@ -315,44 +315,27 @@ Each stage ends with something that can be seen working.
 - Done when: the BIOS finds a cartridge image and starts it, and a RAM
   cartridge formatted through the BIOS keeps its files after a restart.
 
-### 15. A virtual hard drive
+### 15. A virtual hard drive (done)
 
 A hard drive for DOS, without emulating the Mindset's real one : no controller, its ports or
 its timing. The emulator does the work itself, when DOS asks for sectors.
 
-It should work by patching the BIOS, with extra code or with opcodes that trap to the emulator,
-so that no CONFIG.SYS is needed.
-
-- The patch is made by the emulator to its own copy of the BIOS as it starts. The ROM file is
-  left as it is, and with no hard drive image nothing is patched.
-- The trap : an opcode the 80186 doesn't have, at a place in the BIOS only (anywhere else it is
-  still the 80186's undefined opcode, interrupt 6). The emulator sees it, does the work on the
-  registers and memory (the sectors copied straight to or from the image), and goes on.
-- INT 13H is the natural place : the fixed disk's drive numbers (80H on) go to the trap, and the
-  floppies' to the BIOS as before. Programs that use INT 13H for a hard disk then work too.
-- DOS must also make a drive C of it. First find out, from IO.SYS on the MS-DOS 2.00 and 2.11
-  disks, how it counts its drives and whether it asks INT 13H for a hard disk. If it does,
-  that is all that is needed. If not, the patched BIOS has to add a block device to DOS's list
-  once DOS has started : extra code in the BIOS's unused space, whose driver is the same trap.
-- What it holds : an image file on the storage (the SD card, or the PC), a FAT disk the PC's
-  tools can read and write as well. MS-DOS 2.x has only 12 bit FATs, at most 4,084 clusters,
-  so about 32MB with 8K clusters.
-- Look at using a directory on the storage in place of an image, so files can be copied with
-  no tools. MS-DOS 2.x has no way to add a drive by file (that came with 3.1), so the emulator
-  would have to make up a FAT from the directory : harder, above all for writing. An image
-  first.
-- Starting from it, with no floppy : the patched BIOS reads the image's first sector when there
-  is no disk in drive A, as it does a floppy's. (The load priority on the SYS CONFIG screen is
-  only the cartridges and the disk.)
-- Programs that use the real drive's controller won't see it. `format-hard-disk.imd` shows the
-  Mindset had one : see how it reaches the drive, and whether DOS's own support for it can
-  be used.
-- `-hard <file>` on the PC, `mindset/hard.img` on the board, and the disk menu and `control.py`
-  show it.
+- A directory `hd0` of the storage (the SD card, or the PC's `-storage`) is drive C, `hd1` is D,
+  and so on to `hd3`. Its files are ordinary ones, with no image to make or format. (The plan
+  was an image file first ; a directory was asked for instead.)
+- It works by patching the BIOS, in the emulator's own copy of it, as the Mindset is reset. The
+  ROM file is left as it is, and with no `hd0` nothing is patched. No CONFIG.SYS is needed.
+- The trap : an opcode the 80186 doesn't have, only at the patch's places in the BIOS. INT 13H
+  for drive 80H on goes to it, and the floppies' to the BIOS as before.
+- MS-DOS 2.11's IO.SYS asks INT 13H for hard disks, so that is all it needs. 2.00's has no code
+  for one, and has no drive C.
+- The emulator makes up the FAT and the directories, and works out from what DOS writes there
+  what to do to the real files. MS-DOS 2.x has only 12 bit FATs, so a drive is 32MB.
+- With no disk in drive A, it starts from drive C.
 - **Decided** : it only has to work in the emulator, on the PC and on the board. A real Mindset
   can't use it, having no trap.
-- Done when: DOS has a drive C with no CONFIG.SYS, it starts from it with no floppy, files copied to it are there after a restart and can be read by
-  the PC, and programs run from it.
+- Done when: DOS has a drive C with no CONFIG.SYS, it starts from it with no floppy, files
+  copied to it are there after a restart and can be read by the PC, and programs run from it.
 
 ### 16. Replacing the supervisory and keyboard processors (later)
 

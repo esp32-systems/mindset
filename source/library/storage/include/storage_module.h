@@ -28,6 +28,7 @@ APIX bool STGIsAvailable(void);                                                 
 typedef struct _fsobjectInfo {                                                      // Structure to return dictionary search object
     bool isDirectory;
     uint32_t size;
+    uint32_t modified;                                                              // When, as DOS has it : the date (high), time
     char name[FS_MAXFILENAMESIZE+1];
 } FSOBJECTINFO;
 

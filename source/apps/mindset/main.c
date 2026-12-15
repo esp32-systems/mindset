@@ -224,7 +224,7 @@ int MAINPROGRAM(void) {
             if (stopFrame != 0 && MCHFrameCount() >= stopFrame) {                  // -seconds : done (and -screenshot).
                 const char *screenshot = _Option("-screenshot");
                 if (screenshot != NULL) _Screenshot(screenshot);
-                DSKFlush();CARFlush();
+                DSKFlush();CARFlush();HRDFlush();
                 return 0;
             }
             #endif
@@ -239,6 +239,6 @@ int MAINPROGRAM(void) {
         }
         COMUpdate();                                                                // Keep USB (and the window) going.
     }
-    DSKFlush();CARFlush();                                                          // Disks, and RAM, written : saved.
+    DSKFlush();CARFlush();HRDFlush();                                                          // Disks, and RAM, written : saved.
     return 0;
 }

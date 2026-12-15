@@ -56,6 +56,7 @@ int32_t FSReadDirectory(int32_t handle,FSOBJECTINFO *fso) {
     if (strlen(fInfo.fname) > FS_MAXFILENAMESIZE) return FSERR_BADNAME;             // Name too long for the structure.
     strcpy(fso->name,fInfo.fname);                                                  // Fill in the structure, name first (need to improve this)
     fso->isDirectory = (fInfo.fattrib & AM_DIR) != 0;                               // Directory flag.
+    fso->modified = ((uint32_t)fInfo.fdate << 16) | fInfo.ftime;
     fso->size = fInfo.fsize;                                                        // Size of file.
     return 0;
 }

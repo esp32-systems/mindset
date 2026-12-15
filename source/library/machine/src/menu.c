@@ -211,7 +211,12 @@ static void _Draw(void) {
     }
     _Print(0,line);
     _Print(1,directory);
-    _Print(2,"");
+    line[0] = '\0';                                                                 // The hard disks, if any.
+    for (int i = 0;i < HRDCount();i++) {
+        int n = (int)strlen(line);
+        snprintf(line + n,sizeof(line) - (size_t)n,"%s%c:/hd%d",i == 0 ? "Hard disks " : " ",'C' + i,i);
+    }
+    _Print(2,line);
     memset(inverse,0,sizeof(inverse));
     if (selected < top) top = selected;
     if (selected >= top + LIST_ROWS) top = selected - LIST_ROWS + 1;

@@ -13,6 +13,8 @@
                    of machine time (default 60)
   -disk0 <file>    put a disk image (.imd, or a plain .img) from the -storage directory in drive 0
   -disk1 <file>    the same for drive 1
+  (a hard disk)    a directory called hd0 in the -storage directory is drive C (hd1 is D, hd2 E
+                   and hd3 F), for MS-DOS 2.11
   -cart1 <file>    put a cartridge (.rom, or .ram, which is made if it isn't there) in slot 1
   -cart2 <file>    the same for slot 2
 

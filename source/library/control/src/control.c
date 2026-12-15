@@ -33,6 +33,7 @@
 //      MOUNT <drive> <file>        Drive 0 or 1 : a disk image (.imd, or a plain image)
 //      UNMOUNT <drive>             Take the disk out (written back if it has changed)
 //      DISK <drive>                OK <file> : the image in it (nothing if empty)
+//      HARD                        OK <count> : the hard disks there are (/hd0 on)
 //      CART <slot> <file>          Slot 0 or 1 : a cartridge (.rom or .ram ; a .ram that isn't
 //                                  there is made, new)
 //      UNCART <slot>               Take it out (its RAM saved)
@@ -460,6 +461,7 @@ static void _Execute(void) {
     else if (strcmp(word,"MOUNT") == 0) _Mount(true);
     else if (strcmp(word,"UNMOUNT") == 0) _Mount(false);
     else if (strcmp(word,"DISK") == 0) _Disk();
+    else if (strcmp(word,"HARD") == 0) { _Reply("OK");_AddText(" %X",(uint32_t)HRDCount()); }
     else if (strcmp(word,"CART") == 0) _Cartridge(true);
     else if (strcmp(word,"UNCART") == 0) _Cartridge(false);
     else if (strcmp(word,"INSLOT") == 0) _InSlot();

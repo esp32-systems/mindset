@@ -73,6 +73,14 @@
 #ifndef CPU86_FETCH8
 #define CPU86_FETCH8(address)   CPU86_READ8(address)
 #endif
+//
+//      CPU86_UNDEFINED(opcode) is optional : an opcode the 80186 hasn't got, offered to the
+//      machine, which may use one as a trap. It gives the cycles taken, or -1 if it is not the
+//      machine's (it is then interrupt 6, as ever). CS:IP is after the opcode.
+//
+#ifndef CPU86_UNDEFINED
+#define CPU86_UNDEFINED(opcode) (-1)
+#endif
 #ifndef CPU86_IN16
 #define CPU86_IN16(port)        ((uint16_t)(CPU86_IN8(port) | (CPU86_IN8((uint16_t)((port)+1)) << 8)))
 #endif
@@ -1597,11 +1605,14 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
 
             // ---------------------------------------------------------------------------
             //      Undefined on the 80186 : 0F (POP CS on the 8086), 63-67, F1. They
-            //      raise interrupt 6, returning to what follows the opcode.
+            //      raise interrupt 6, returning to what follows the opcode (unless the
+            //      machine takes it : CPU86_UNDEFINED).
             // ---------------------------------------------------------------------------
-            default:
-                _CPUTrap(CPU86_INT_OPCODE);
+            default: {
+                int taken = CPU86_UNDEFINED(op);
+                if (taken >= 0) _cpuCycles -= taken; else _CPUTrap(CPU86_INT_OPCODE);
                 break;
+            }
         }
         if (__builtin_expect(trap,0)) {                                             // Single step : after the instruction
             _CPUInterrupt(CPU86_INT_STEP);                                          // (and any interrupt it caused).

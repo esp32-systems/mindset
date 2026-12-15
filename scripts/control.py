@@ -309,12 +309,14 @@ def Main():
   mount [drive] <image>         put a disk image (.imd, or a plain .img) in drive 0 or 1
                                 (default 0)
   umount [drive]                take the disk out (written back first if it has changed)
-  disks                         show what is in each drive
+  disks                         show what is in each drive, and the hard disks
 
   new <image>                   make a new, empty DOS disk (360K)
   dir <disk> [dir]              list the files on a DOS disk : <disk> is an image on the
                                 storage, or 0 or 1 for the one in that drive
   dget <disk> <file> [local]    copy a file off a DOS disk
+  dall <disk> [dir]             copy all of a DOS disk into a directory of the storage (hd0,
+                                drive C, if not given). Then reset, for DOS to see it.
   dput <disk> <local> [file]    copy a file on to a DOS disk (replacing any)
   drm <disk> <file>             delete a file from a DOS disk
   run <program> [files ...]     run a .COM, .EXE or .BAT from this computer : DOS must be
@@ -409,6 +411,8 @@ def Run(c,words):
     elif command == "disks":
         for drive in range(DRIVES):
             print("Drive {0} : {1}".format(drive,c.Disk(drive) or "(empty)"))
+        for n in range(int(c.link.Command("HARD"),16)):
+            print("Hard disk {0} : /hd{1}".format("CDEF"[n],n))
     elif command in ("cart","uncart"):
         Need(words,*((2,2,"cart <slot> <file>") if command == "cart" else (1,1,"uncart <slot>")))
         if words[0] not in ("1","2"):
@@ -432,6 +436,16 @@ def Run(c,words):
         data = c.LoadDisk(c.Image(words[0])).Get(words[1])
         open(local,"wb").write(data)
         print("{0} : {1} bytes".format(local,len(data)))
+    elif command == "dall":
+        Need(words,1,2,"dall <disk> [dir]")
+        top = (words[1] if len(words) > 1 else "hd0").rstrip("/")
+        for name,data in c.LoadDisk(c.Image(words[0])).All():
+            storage.MakePath(top + "/" + name)
+            if data is not None:
+                storage.WriteAll(top + "/" + name,data)
+                print(top + "/" + name)
+            elif not storage.Exists(top + "/" + name):
+                storage.MakeDirectory(top + "/" + name)
     elif command == "dput":
         Need(words,2,3,"dput <disk> <local> [file]")
         data = open(words[1],"rb").read()

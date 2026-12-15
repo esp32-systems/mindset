@@ -126,6 +126,9 @@ void AUDModuleWrite(uint16_t port,uint8_t data);
 void MCHSetDRQ1(int source,bool on);
 void MCHSetINT0(int source,bool on);
 
+void HRDReset(uint8_t *bios);                                                       // Find the hard disks, patch the BIOS.
+int HRDTrap(uint8_t opcode);                                                        // The patch's trap (-1 : it isn't).
+
 #define DSK_DRIVES  (2)
 
 typedef struct _DskSector {                                                         // A sector : its ID and data.

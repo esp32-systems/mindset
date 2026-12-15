@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 14.
+Last updated: 15th December 2026, after stage 15.
 
 ## Done
 
@@ -25,6 +25,7 @@ Last updated: 15th December 2026, after stage 14.
 | 12 | The board at full speed : the display drawn by the second core | `3fd5b94` |
 | 13 | `dosdisk.py`, and `control.py`'s DOS disks and `run`; the README, install, getting started and limits documents | `d447cd9` |
 | 14 | Cartridges : ROM, RAM and both; `makecart.py` | `0a9d5d4` |
+| 15 | Hard disks : directories of the storage as drives C to F, through a trap in a patched BIOS | |
 
 ### Stage 1 in detail
 
@@ -523,6 +524,30 @@ and Vyper were also checked by the user.
 - `control.py shot` failed on the board when the SD card took over 10 seconds : the log came
   back on in the middle. The silence is now counted from the end of a command, and the
   picture is written in whole sectors.
+
+## Stage 15 in detail
+
+- `source/library/machine/src/harddisk.c`, whose top says how it works. `MCHReset()` copies the
+  BIOS again and calls `HRDReset()`, which finds `/hd0` to `/hd3` and patches the copy (and
+  makes it add up to 0, for its self test). `CPU86_UNDEFINED` offers the 80186's undefined
+  opcodes to `HRDTrap()`.
+- What MS-DOS 2.11 wants of a hard disk is in `hardware.md`, Hard disks.
+- Reading : the FAT and directories are made up in memory, and files' clusters are read from
+  the files. Writing : clusters are held in memory, and a second after the last one
+  `_HRDSave()` compares DOS's directories with the storage's. A changed file is written whole
+  beside the directory (`hd0-<n>.new`) and then put in place, so a failure loses nothing.
+- `FSReadDirectory()` now gives a file's date and time.
+- `control.py dall` and `dosdisk.py all` copy a DOS disk into a directory ; `control.py disks`
+  and the menu show the hard disks.
+- Checked on the PC : random sequences of copying, joining, adding to, renaming and deleting
+  files and directories, by DOS, against a model, with the saves in the middle and a restart
+  after (CHKDSK finding nothing wrong) ; storage that can't be written ; FORMAT, refused ;
+  GW-BASIC run from D, saving to C.
+- Checked on the board : DOS 2.11 started from `hd0` with no disk in A, copied, joined, renamed
+  and deleted files, and what it wrote read back right. DOS takes 67% there, as before.
+- DIR takes about 10 seconds for 76 files, on C as on a floppy : DOS's text goes to a copy of an
+  IBM PC's screen at B8000, and the BIOS compares its 2,000 characters with the last ones every
+  frame and draws each one changed with the GCP (F800:55E0), which a scroll makes nearly all.
 
 ## Things to know
 

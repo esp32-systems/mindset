@@ -5,7 +5,7 @@ What the emulator doesn't do, or does differently from a real Mindset. There was
 ## The machine
 
 - **256K of RAM**, two floppy drives and the stereo sound module : no other size, and none of the other modules (serial, parallel, modem).
-- **No hard drive yet** (stage 15 of [plan.md](plan.md)).
+- **The hard drive** isn't the Mindset's : its controller isn't there, only what DOS asks of it (below).
 - **Cartridges** do what the BIOS expects of them, but no real one has been copied, so none has been tried. The wait state some need is not counted.
 - **The IBM trap** is there (a program using an IBM PC's ports has them caught, and the Mindset's BIOS does what it can with them), so IBM programs run as far as they did on a Mindset, which is not all of them.
 - **Speed** : on the board, DOS takes about 65% of one of the two cores, Lumena 77%, and Vyper's busiest scenes 89%, the display being drawn by the other core. Something heavier than Vyper could run slow.
@@ -22,6 +22,7 @@ What the emulator doesn't do, or does differently from a real Mindset. There was
 - **The raster's exact timing** isn't known : where the vertical blank starts is a guess.
 - **A monitor or a television** : the colours are right for either, but a television's blurring isn't done.
 - **On the board**, when the whole picture changes at once, part of it can show a frame (1/60s) late.
+- DOS's text scrolls slowly, about 8 lines a second. That is the Mindset's BIOS, which redraws each character that has changed.
 
 ## The graphics coprocessor
 
@@ -39,6 +40,17 @@ What the emulator doesn't do, or does differently from a real Mindset. There was
 - The controller works by the command, not the exact time a disk takes to turn. Copy protection that reads unusual sectors works if they are in the image (Vyper's are) ; what depends on timing won't.
 - Four of the programs in `software` check for a track their images don't have, and are patched (`software/README.md`).
 - `control.py` and `dosdisk.py` can use directories on a disk, but not make them.
+
+## Hard disks
+
+- Only MS-DOS 2.11 sees them. 2.00 has no code for one.
+- 32MB each, and 4,000 files and directories (512 in the top one).
+- Files whose names aren't 8.3 are left out (the log says which), and left alone.
+- Files changed from outside are seen after a reset.
+- Hidden and read only files, and the disk's label, are forgotten at a reset.
+- DOS's FORMAT and FDISK can't write to them, and say so. `SYS` isn't needed.
+- A file DOS is still writing isn't on the storage until it is closed, and one of more than 8MB can't be written.
+- Programs that are copy protected, or look for floppies themselves, may not run from one. GW-BASIC's `basic.com` is one : delete it there, and `basic` runs `basic.exe`.
 
 ## The clock
 

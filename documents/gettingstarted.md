@@ -57,6 +57,20 @@ F12 opens it, and the Mindset stops while it is open. It shows one of four place
 
 What the Mindset writes to a disk goes to its file about 2 seconds after it stops writing, or at once when the disk is taken out : so wait a moment before turning the board off.
 
+## Hard disks
+
+A directory called `hd0` at the top of the SD card (or of the PC's `-storage` directory) is DOS's drive C. `hd1` is D, then `hd2` and `hd3`. What is in it is what DOS sees, so copy files in and out as you like, then reset the Mindset. It needs MS-DOS 2.11.
+
+To make one that starts by itself, copy all of the DOS disk into it :
+
+```
+python3 scripts/dosdisk.py all software/msdos-2.11.imd /media/you/card/hd0
+```
+
+With no disk in drive A (take it out in the menu, and press R), the Mindset then starts from C. With one in, it starts from that as before, and C is there too.
+
+What DOS writes is in the real files about a second after it stops. The menu's third line shows the hard disks there are.
+
 ## Cartridges
 
 A cartridge is a file : `.rom` for ROM, `.ram` for battery backed RAM. The Mindset looks for a program in one only when it starts, so press R in the menu after putting a ROM cartridge in. SYS CONFIG sets whether the cartridges or the disk are tried first.
@@ -99,6 +113,7 @@ SYS CONFIG changes the first five. Holding SHIFT down as the Mindset starts igno
 | --- | --- |
 | `-storage <dir>` | The directory for the disks and `mindset.cfg` |
 | `-disk0 <file>`, `-disk1 <file>` | The disks in drives A and B |
+| (a directory `hd0` in that) | Drive C (above) |
 | `-cart1 <file>`, `-cart2 <file>` | The cartridges in slots 1 and 2 |
 | `-fast` | Flat out, rather than at the Mindset's speed |
 | `-debug` | Start stopped, in the debugger |
@@ -149,11 +164,12 @@ python3 scripts/control.py -r type 'dir\n'
 
 | | |
 | --- | --- |
-| `disks` | What is in each drive |
+| `disks` | What is in each drive, and the hard disks |
 | `mount [drive] <image>`, `umount [drive]` | Put a disk in, take it out |
 | `new <image>` | Make an empty 360K DOS disk |
 | `dir <disk> [dir]` | List the files on it |
 | `dget <disk> <file> [local]`, `dput <disk> <local> [file]` | Copy a file off it, or on to it |
+| `dall <disk> [dir]` | Copy all of it into a directory of the storage (`hd0` if not given). Then `reset`. |
 | `drm <disk> <file>` | Delete a file on it |
 
 **Cartridges** : the slots are 1 and 2.

@@ -59,6 +59,9 @@ void CARUpdate(void);                                                           
 void CARFlush(void);                                                                // Save it all, now.
 const char *CARName(int slot);                                                      // What is in a slot ("" : nothing).
 int CARKind(const char *name);                                                      // By its name : 1 .rom, 2 .ram, 0 neither.
+int HRDCount(void);                                                                 // Hard disks : /hd0 on, of the storage.
+void HRDUpdate(void);                                                               // Once a frame : save what DOS wrote.
+void HRDFlush(void);                                                                // Save it all, now.
 void MCHTypeText(const char *text,int delaySeconds);                                // Type, after that much machine time.
 bool MCHIsTyping(void);                                                             // Still typing ?
 void MCHRecordSound(const char *file);                                              // All the sound in a WAV file (PC only).

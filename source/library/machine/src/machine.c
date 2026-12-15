@@ -62,6 +62,8 @@
 static uint8_t *ram;                                                                // RAM_SIZE bytes
 static uint8_t *vram;                                                               // VRAM_SIZE bytes
 static uint8_t *rom;                                                                // The BIOS, ROM_SIZE bytes (a copy, in RAM)
+static const uint8_t *bios;                                                         // and the BIOS itself.
+static uint32_t biosSize;
 static uint8_t *readPage[PAGE_COUNT];                                               // Where each page is read from,
 static uint8_t *writePage[PAGE_COUNT];                                              // and written to.
 static uint8_t *openBus;                                                            // A page of FF,
@@ -137,6 +139,7 @@ void MCHPoke(uint32_t address,uint8_t data) {
 #define CPU86_IN16(p)       IORead16(p)
 #define CPU86_OUT16(p,d)    IOWrite16(p,d)
 #define CPU86_INTA()        P186Acknowledge()
+#define CPU86_UNDEFINED(op) HRDTrap(op)                                             // The hard disk's, in the patched BIOS.
 #include "cpu80186_execute.h"
 
 /**
@@ -395,6 +398,7 @@ static void _MCHTypeUpdate(void) {
  */
 void MCHRunFrame(void) {
     _MCHTypeUpdate();
+    HRDUpdate();                                                                    // Files on the hard disks, the same.
     CARUpdate();                                                                    // Cartridge RAM, the same.
     DSKUpdate();                                                                    // Disks written : saved after a while.
     SUPUpdateKeys();                                                                // The keyboard, once a frame,
@@ -432,7 +436,7 @@ void MCHInitialise(const MCHROMS *roms) {
     memset(rom,0xFF,ROM_SIZE);
     CSPSetROM(roms->sound);                                                         // (For its tables.)
     AUDInitialise();
-    memcpy(rom,roms->bios,roms->biosSize < ROM_SIZE ? roms->biosSize : ROM_SIZE);
+    bios = roms->bios;biosSize = roms->biosSize < ROM_SIZE ? roms->biosSize : ROM_SIZE;// (MCHReset copies it.)
     memset(openBus,0xFF,PAGE_SIZE);
     for (int p = 0;p < PAGE_COUNT;p++) { readPage[p] = openBus;writePage[p] = sink; }
     _MCHMap(0,RAM_SIZE,ram,true);
@@ -447,6 +451,8 @@ void MCHInitialise(const MCHROMS *roms) {
  * @brief      Reset everything (the RAM is kept, as it is on a real machine).
  */
 void MCHReset(void) {
+    memcpy(rom,bios,biosSize);                                                      // The BIOS as it was, then patched if
+    HRDReset(rom);                                                                  // there are hard disks.
     CPU86Reset();
     P186Reset();
     SUPReset();

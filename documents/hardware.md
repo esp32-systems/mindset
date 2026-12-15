@@ -635,6 +635,24 @@ with MAME for the ports.
   then gives a specify and recalibrates.
 - **The BIOS's transfers** (F800:0D4C-0DCE): DMA channel 1 between port 8054 and
   memory, its count (FFD8) the bytes, and 8058 the bytes less one.
+### Hard disks
+
+There was one for the Mindset (`software/format-hard-disk.imd` is its format program, 1985), with
+a BIOS of its own that isn't in the ROM dumped. What DOS expects of it, from MS-DOS 2.11's IO.SYS
+and that program's source :
+
+- If INT 41H's vector isn't 0 there may be hard disks. INT 13H AH=08, DL=80H gives how many in
+  DL ; DOS uses up to four.
+- INT 13H AH=82H, 83H and 84H read, write and verify AL sectors at ES:BX, as an IBM PC XT's 02-04,
+  but the first is a number in DH:CX, counted from 0. DOS asks for more than 64K in one call.
+- AH=87H formats the drive.
+- Sector 0 is a partition table as the XT's. DOS takes the first partition of type 1. Its first
+  sector must start with E9, end with 55 AA, and have the partition's start and size in its table.
+- The boot sector's job is small : IO.SYS at 0060:0000, MSDOS.SYS after it (its offset from there
+  in AX), the drive in DL, and a jump to 0060:0000.
+
+`harddisk.c` does the calls, for directories of the storage ; the top of it says how.
+
 - MAME's software list is `/usr/share/games/mame/hash/mindset_flop.xml`.
 
 ## Unknowns

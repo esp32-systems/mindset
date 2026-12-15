@@ -16,6 +16,7 @@
 #           dosdisk.py new <image>                  A new, empty 360K disk
 #           dosdisk.py dir <image> [directory]      List it
 #           dosdisk.py get <image> <file> [local]   Copy a file off it
+#           dosdisk.py all <image> <directory>      Copy all of it into a directory (a hard disk's)
 #           dosdisk.py put <image> <local> [file]   Copy a file on to it (replacing any)
 #           dosdisk.py del <image> <file>           Delete a file
 #
@@ -325,6 +326,17 @@ class DosDisk:
             raise DiskError("{0} is damaged : its clusters stop short".format(path))
         return data[:size]
 
+    def All(self,path = ""):                                                    # [(name with its directories,data)],
+        out = []                                                                # data None for a directory.
+        for name,isDirectory,_,_ in self.List(path):
+            if name in (".",".."):
+                continue
+            full = (path + "/" if path else "") + name.lower()
+            out.append((full,None if isDirectory else self.Get(full)))
+            if isDirectory:
+                out += self.All(full)
+        return out
+
     def Delete(self,path):
         sectors,name = self._Split(path)
         found = self._Find(sectors,name)
@@ -388,9 +400,9 @@ def Show(disk,directory = ""):                                                  
 # *******************************************************************************************
 
 def Main():
-    usage = "usage : dosdisk.py new <image> | dir <image> [dir] | get <image> <file> [local] | put <image> <local> [file] | del <image> <file>"
+    usage = "usage : dosdisk.py new <image> | dir <image> [dir] | get <image> <file> [local] | all <image> <directory> | put <image> <local> [file] | del <image> <file>"
     words = sys.argv[1:]
-    limits = { "new":(2,2),"dir":(2,3),"get":(3,4),"put":(3,4),"del":(3,3) }
+    limits = { "new":(2,2),"dir":(2,3),"get":(3,4),"all":(3,3),"put":(3,4),"del":(3,3) }
     if len(words) == 0 or words[0] not in limits or not limits[words[0]][0] <= len(words) <= limits[words[0]][1]:
         print(usage,file = sys.stderr)
         return 1
@@ -407,6 +419,13 @@ def Main():
         elif command == "get":
             data = disk.Get(words[2])
             open(words[3] if len(words) > 3 else os.path.basename(words[2].replace("\\","/")),"wb").write(data)
+        elif command == "all":
+            os.makedirs(words[2],exist_ok = True)
+            for path,data in disk.All():
+                if data is None:
+                    os.makedirs(os.path.join(words[2],path),exist_ok = True)
+                else:
+                    open(os.path.join(words[2],path),"wb").write(data)
         elif command == "put":
             disk.Put(words[3] if len(words) > 3 else os.path.basename(words[2]),open(words[2],"rb").read())
         elif command == "del":
