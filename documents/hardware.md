@@ -121,8 +121,9 @@ Beyond the 8086 instruction set, the 80186 has:
 - New instructions: PUSH immediate, PUSHA, POPA, IMUL with an immediate, shifts
   and rotates by an immediate count, INS, OUTS, ENTER, LEAVE, BOUND.
 - Differences: shift counts are masked to 5 bits; an unknown opcode traps
-  (interrupt 6); PUSH SP pushes the old value (as on the 8086); divide error
-  pushes the address of the failing instruction.
+  (interrupt 6); PUSH SP pushes SP as it is after going down (as on the
+  8086; the 80286 changed this); a divide error pushes the address of the
+  failing instruction; IDIV can give the most negative quotient.
 - On chip: an interrupt controller, three 16 bit timers (timer 2 can prescale
   the others), two DMA channels, chip select logic, and the relocatable
   peripheral control block (relocation register at offset FEH).

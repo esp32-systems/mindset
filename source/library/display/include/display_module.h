@@ -15,8 +15,18 @@
 
 #include "common_module.h"
 
+//
+//      On the board, the HDMI output : 1280 x 720. On the PC (the runtime) the frame buffer
+//      is the Mindset's own picture, 640 x 400 (its largest mode), and SDL scales it up to
+//      the window (runtime/source/render.c), so nothing is scaled twice.
+//
+#ifdef RUNTIME
+#define DSP_WIDTH           (640)                                                   // Pixels across
+#define DSP_HEIGHT          (400)                                                   // Lines down
+#else
 #define DSP_WIDTH           (1280)                                                  // Pixels across
 #define DSP_HEIGHT          (720)                                                   // Lines down
+#endif
 #define DSP_BYTES_PER_PIXEL (3)                                                     // RGB888 : blue, green, red in memory.
 #define DSP_STRIDE          (DSP_WIDTH * DSP_BYTES_PER_PIXEL)                       // Bytes from one line to the next.
 

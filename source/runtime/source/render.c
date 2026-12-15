@@ -63,11 +63,25 @@ void DSPRowOutput(uint8_t *row,int x,int width,int y,int rows) {
 }
 
 /**
- * @brief      Show the frame buffer, scaled to fit the window.
+ * @brief      Show the frame buffer, scaled up to fit the window. Its shape is kept : as
+ *             large as fits, centred, black either side (or above and below) if the
+ *             window is another shape. Each pixel becomes a block of them (nearest), so
+ *             they stay sharp rather than blurred.
  *
  * @param      surface  The window's surface ; NULL (headless) draws nothing.
  */
 void RNDRender(SDL_Surface *surface) {
     if (surface == NULL || frameSurface == NULL) return;
-    SDL_BlitSurfaceScaled(frameSurface,NULL,surface,NULL,SDL_SCALEMODE_LINEAR);
+    SDL_Rect target;
+    if (surface->w * DSP_HEIGHT > surface->h * DSP_WIDTH) {                         // Wider than the frame : full height,
+        target.h = surface->h;                                                      // and the width to match.
+        target.w = surface->h * DSP_WIDTH / DSP_HEIGHT;
+    } else {                                                                        // Taller (or the same) : full width,
+        target.w = surface->w;                                                      // and the height to match.
+        target.h = surface->w * DSP_HEIGHT / DSP_WIDTH;
+    }
+    target.x = (surface->w - target.w) / 2;                                         // Centred.
+    target.y = (surface->h - target.h) / 2;
+    SDL_FillSurfaceRect(surface,NULL,0);                                            // Black round it,
+    SDL_BlitSurfaceScaled(frameSurface,NULL,surface,&target,SDL_SCALEMODE_NEAREST); // and the frame, scaled up.
 }

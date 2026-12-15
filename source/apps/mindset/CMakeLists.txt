@@ -1,1 +1,1 @@
-idf_component_register(SRCS main.c REQUIRES library)
+idf_component_register(SRCS main.c bios_rom.c REQUIRES library)

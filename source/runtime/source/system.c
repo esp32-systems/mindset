@@ -31,6 +31,29 @@ static bool headless = false;                                                   
  *                        display is still emulated a frame at a time, but not drawn. For
  *                        tests, which end with JMP $FFFF, run without a display.
  */
+//
+//      The window is the frame buffer (DSP_WIDTH x DSP_HEIGHT, the Mindset's picture) times
+//      a whole number : the largest that fits in this much of the screen's usable area,
+//      and at least 1.
+//
+#define WINDOW_SCREEN_PERCENT   (85)
+
+/**
+ * @brief      The scale the window opens at : the largest whole number by which the frame
+ *             buffer fits in WINDOW_SCREEN_PERCENT of the main screen's usable area (the
+ *             screen less the task bar and so on), at least 1.
+ *
+ * @return     The scale.
+ */
+static int _WindowScale(void) {
+    SDL_Rect usable;
+    if (!SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(),&usable)) return 1;     // Can't tell : 1.
+    int scaleX = usable.w * WINDOW_SCREEN_PERCENT / 100 / DSP_WIDTH;
+    int scaleY = usable.h * WINDOW_SCREEN_PERCENT / 100 / DSP_HEIGHT;
+    int scale = (scaleX < scaleY) ? scaleX : scaleY;
+    return (scale < 1) ? 1 : scale;
+}
+
 void SYSOpen(bool muteSound,bool isHeadless) {
     headless = isHeadless;
     soundMuted = muteSound || headless;
@@ -45,8 +68,10 @@ void SYSOpen(bool muteSound,bool isHeadless) {
     if (!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMEPAD))    {              // Try to initialise SDL Video and Audio
         exit(printf( "SDL could not initialize! SDL_Error: %s\n", SDL_GetError()));
     }
-    mainWindow = SDL_CreateWindow("Mindset",                             // Try to create a window,
-                            DSP_WIDTH,DSP_HEIGHT,SDL_WINDOW_RESIZABLE);             // the size of the display.
+    int scale = _WindowScale();                                                     // Try to create a window, the frame
+    mainWindow = SDL_CreateWindow("Mindset",                                        // buffer's size times a whole number :
+                            DSP_WIDTH * scale,DSP_HEIGHT * scale,                   // SDL scales it up to fit (render.c).
+                            SDL_WINDOW_RESIZABLE);
     if (mainWindow == NULL) {
         exit(printf( "Window could not be created! SDL_Error: %s\n", SDL_GetError() ));
     }

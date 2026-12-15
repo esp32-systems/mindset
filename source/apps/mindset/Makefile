@@ -14,4 +14,15 @@
 #
 include ../../environment/system.make
 APPNAME = mindset
+#
+#       The BIOS is built in, as a C array (biosRom) made from documents/roms/bios-1.7.rom
+#       (the two 16K EPROMs, U60 and U59, combined : see documents/hardware.md).
+#
+ROMSOURCE = $(CURDIR)/bios_rom.c
+RUNDEPS = $(ROMSOURCE)
 include $(BUILDENVDIR)board.make
+
+$(ROMSOURCE): $(ROOTDIR)../documents/roms/bios-1.7.rom $(ROOTDIR)scripts/bin2c.py
+	$(PYTHON) $(ROOTDIR)scripts/bin2c.py $< $@ biosRom
+
+prepare: $(ROMSOURCE)

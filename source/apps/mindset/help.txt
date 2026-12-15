@@ -1,0 +1,4 @@
+  -trace <count>   print the first <count> instructions run, with the registers, in the
+                   layout of MAME's debugger trace (to compare the two), then run on
+  -replay <file>   give IN the values MAME read, from a file made by
+                   scripts/tracecompare.py, so the two can be compared further
