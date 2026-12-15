@@ -143,6 +143,12 @@ way, emulator only) or, for a real Mindset, with a driver that draws in the Mind
   Services application's screen and the command bar's place. Runs on the PC and the board :
   Word starts, takes text, and FULL fills the screen. VisiOn's fonts and pictures are for
   200 lines, so text is half the height and pictures are squashed.
+- **640 x 400 is kept as an option, not the default** : problems found with Calc at 400
+  lines, after FULL (38 rows rather than 16) : a prompt ("type in a value or formula") is
+  drawn over the column headings at the top, so something in Calc or the OS still places it
+  for 200 lines ; and once Calc stopped answering after a quit (its menus still lit up, keys
+  and clicks did nothing), not yet repeated or explained. Until those are found, install
+  without `--hires`.
 - Still to look at : colour (two colours from the palette are easy ; more would need
   VisiOn's drawing changed, and its applications have no colours to ask for), and whether
   drawing through the GCP would be faster than the 80186.
@@ -168,6 +174,13 @@ The word processor, the spreadsheet and the graph application, redesigned where 
 it (memory, the display) so that they start from the hard disk.
 
 - Done when: each starts, works, saves and loads its documents.
+- **So far, at 640 x 200** : Word starts and takes text. Calc starts, takes numbers and
+  formulas (+A1+A2 gives 42 ; a formula starts with +, else it is a label), FULL works, a
+  worksheet saves (file, then the worksheet, then a name : VisiOn writes new .VOS files),
+  and quit goes back to Services. Graph starts ; Edit makes a series (series, done, then
+  how many, the period, a name and a first year), add takes its values, and data, series,
+  plot draws it as a bar chart with axes and a legend. Convert to Graph starts. Loading a
+  saved document is still to check.
 
 ### 6. From floppies
 

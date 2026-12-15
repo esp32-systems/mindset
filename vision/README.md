@@ -41,7 +41,8 @@ would run `VISION.EXE` first.)
 - VisiOn starts in the Mindset's 256K, from the hard disk.
 - The display works as it is : VisiOn draws into a CGA's memory at B8000 itself, and the
   Mindset's IBM mode shows that.
-- Or in the Mindset's own 640 x 400 mode (`--hires`) : twice the lines, the windows and menus
+- Or, not yet reliable, in the Mindset's own 640 x 400 mode (`--hires` ; Calc has problems
+  there, `documents/plangui.md` says what) : twice the lines, the windows and menus
   laid out over all of them, text half as tall and very clear. VisiOn's pictures (Word's logo)
   are made for 200 lines, so they are squashed. On a real Mindset it is interlaced, and
   flickers. `tools/hires.py` says what is changed, and why it is so little : VisiOn has one
@@ -51,7 +52,8 @@ would run `VISION.EXE` first.)
   connector (the first that moves as only a mouse can, or `MOUSE A` / `MOUSE B`) ; `MOUSE H`
   is for 400 lines.
 - The keyboard works.
-- Word starts, and takes text ; Calc starts.
+- Word, Calc and Graph start and work : text, a worksheet with a formula, saved, and a
+  series plotted as a bar chart.
 - It runs on the board the same.
 
 What is still to do is in `documents/plangui.md`.
