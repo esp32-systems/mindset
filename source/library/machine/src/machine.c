@@ -376,7 +376,8 @@ static void _MCHTypeUpdate(void) {
 void MCHRunFrame(void) {
     _MCHTypeUpdate();
     DSKUpdate();                                                                    // Disks written : saved after a while.
-    SUPUpdateKeys();                                                                // The keyboard, once a frame.
+    SUPUpdateKeys();                                                                // The keyboard, once a frame,
+    CONUpdate();                                                                    // and the mouse and joysticks.
     if (SUPUpdateSettings()) MCHReset();                                            // The settings and the time.
     #ifdef CPU_DEBUGGER
     DBGExecute(MCH_CYCLES_PER_FRAME);

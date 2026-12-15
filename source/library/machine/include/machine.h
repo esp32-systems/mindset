@@ -56,6 +56,7 @@ void MCHTypeText(const char *text,int delaySeconds);                            
 bool MCHIsTyping(void);                                                             // Still typing ?
 void MCHRecordSound(const char *file);                                              // All the sound in a WAV file (PC only).
 void MCHLoadSettings(const char *file);                                             // The config file (settings.c), and the clock.
+void MCHMoveMouse(int32_t dx,int32_t dy,uint8_t buttons);                           // As if the mouse had (bit 0 left, 2 right).
 bool MENUUpdate(void);                                                              // The menu (F12) : true while open.
 bool MENUOwnsF12(void);                                                             // F12 is the menu's (not ALT-F12).
 void MCHLogIOSummary(void);                                                         // Log the I/O since the last call.

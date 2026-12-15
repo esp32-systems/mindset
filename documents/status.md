@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 11 (done before stage 10).
+Last updated: 15th December 2026, after stage 11.
 
 ## Done
 
@@ -20,6 +20,7 @@ Last updated: 15th December 2026, after stage 11 (done before stage 10).
 | 7 | Floppy disks : the 8272, IMD disks, MS-DOS boots and writes; the F12 disk menu; control.py | `3f4a092`, `5dce0b2` |
 | 8 | The IBM trap : ports 0000-7FFF caught for the BIOS; GW-BASIC and 4-Point Graphics patched | `f8b49b6` |
 | 9 | Sound : the sound processor by function, and the stereo module; `-wav` | `9b2d7cd` |
+| 10 | The mouse, joysticks and gamepads | this one |
 | 11 | The real time clock : the PC's time, or NTP on the board; the settings in `mindset.cfg` | `0a482b4` |
 
 ### Stage 1 in detail
@@ -128,7 +129,7 @@ Last updated: 15th December 2026, after stage 11 (done before stage 10).
   module ID mode and INT3; the 8749's rows and columns to the key matrix (read
   from the PC's keyboard once a frame, by position : MAME's matrix, with START
   on right ALT and BREAK on right CTRL); the serial line from the 8749's P2 bit
-  6 to the 8042's T0. The mouse and joystick read as nothing (stage 10).
+  6 to the 8042's T0.
 - The serial line : each CPU runs a scanline at a time, so the keyboard runs
   first and its changes of the line are kept with where in the line they fell;
   the 8042 reads T0 at the same point in its own time. (A bit lasts about 2.3
@@ -310,6 +311,27 @@ Last updated: 15th December 2026, after stage 11 (done before stage 10).
   and the diagnostics still start ; Designer was not tried again.
 - `-wav <file>` records the sound, with `-headless` too.
 
+### Stage 10 in detail
+
+- `source/library/machine/src/controllers.c` : what is in the keyboard's two connectors, put
+  on the 8749's bus as its ROM reads it. The mouse is in the right one and the first gamepad
+  (or the numeric keypad : 0 and . are the buttons) in the left ; `mouse = left` in
+  `mindset.cfg` changes them over. A second gamepad takes the mouse's place.
+- `mousespeed` in `mindset.cfg` is a percentage, 50 to start with : chosen by arithmetic, not
+  yet by feel.
+- On the PC, clicking in the window takes the mouse, and the middle button lets it go.
+- `control.py mouse <dx> <dy> [l][r]` moves it, so it can be tested with no window.
+- **The checks** (PC, with `control.py`) : the BIOS's call gives exactly the movements and
+  buttons sent, with the mouse in either connector in Lumena. Lumena draws. Designer's menus
+  and colours can be picked, the right button goes to its paint screen, and it draws
+  freehand.
+- On the board, the user tried a USB mouse in Designer : it works. The keypad as the joystick
+  reads right in the BIOS's call (PC, the keys set down by a debugger).
+- **Not tried** : a real gamepad, or two ; a game played with the joystick ; taking the mouse
+  in the PC's window (the tests had no window).
+- With `-fast`, a button held by `control.py` is held for many seconds of the Mindset's time :
+  test clicks at real speed.
+
 ### Stage 11 in detail
 
 - `source/library/machine/src/settings.c` : what the supervisory 8042 remembers while the
@@ -345,7 +367,7 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 10**, the mouse, joystick and gamepads.
+**Stage 12**, the board : its speed, and what can move to core 1.
 
 The supervisory 8042 starts with valid settings, Monitor chosen unless `mindset.cfg` says
 otherwise, so the BIOS no longer stops at the SYS CONFIG screen : it shows its MINDSET logo, or boots the

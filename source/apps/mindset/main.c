@@ -152,7 +152,7 @@ int MAINPROGRAM(void) {
     DSPInitialise();                                                                // The HDMI display (or window), all black.
     HIDInitialise();                                                                // The USB keyboard, mouse and gamepads.
     STGInitialise();                                                                // The storage : the SD card (or a directory).
-    LOG("Mindset emulator : stage 11, the clock (%s)",COMPlatformName());
+    LOG("Mindset emulator : stage 10, the mouse and joysticks (%s)",COMPlatformName());
 
     #ifdef RUNTIME
     const char *listing = _Option("-listing");                                      // -listing : the disassemblies, and stop.

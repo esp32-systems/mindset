@@ -17,7 +17,7 @@
 //          Host side       The 80186 at 8280 (A0 0 : data) and 8282 (A0 1 : status /
 //                          command), on the low byte of the bus.
 //          P2 bits 0-2     The yellow, green and red LEDs (low is on) : logged.
-//          P2 bit 6        Low : the module bays show their ID bytes (stage 10).
+//          P2 bit 6        Low : the module bays show their ID bytes.
 //          P2 bit 7        INT3 to the 80186 (low is asserted).
 //          T0              The serial line from the keyboard.
 //          T1              The FDC's interrupt, inverted (high until stage 7).
@@ -26,9 +26,8 @@
 //      The keyboard's 8749
 //          P1, P2 bits 0-2 The 11 rows of the key matrix (low selects a row).
 //          BUS, T1         The 9 columns of the rows selected (low is a key down).
-//          P2 bit 7        Low : the mouse instead (P2 bit 4 the axis, bit 3 which half
-//                          of the count) ; P2 bit 5 low : the joystick. Neither is
-//                          connected yet (stage 10) : no movement, nothing pressed.
+//          P2 bits 5, 7    Low : the left and right connectors, for a mouse or a joystick
+//                          (controllers.c).
 //          P2 bit 6        The serial line to the 8042's T0.
 //
 //      The serial line : the keyboard sends a bit about every 60 of its machine cycles
@@ -64,7 +63,8 @@ static int64_t owedSupervisor,owedKeyboard;                                     
 static uint16_t rowKeys[ROWS];                                                      // Each row's columns, low for a key down
 static uint8_t typedKey,typedShift;                                                 // A key MCHTypeText() has down (0 none),
                                                                                     // and SHIFT or ALT with it.
-static uint8_t supervisorP2;                                                        // The 8042's P2, as it drives it
+static uint8_t keyboardP2;                                                          // The 8749's P2, as it drives it,
+static uint8_t supervisorP2;                                                        // and the 8042's.
 static bool gcpInterrupt;                                                           // The GCP's interrupt (gcp.c), which
                                                                                     // shares INT3 and reads on P1 bit 7.
 
@@ -138,8 +138,7 @@ void SUPTypeKey(uint8_t key,uint8_t modifier) {
 
 /**
  * @brief      What the 8749 reads on its columns (BUS bits 0-7, T1 bit 8) : the keys of
- *             every row selected, ANDed ; with the mouse selected, no movement (the
- *             counter's nibble 0) and no button.
+ *             every row selected, and the connectors selected, ANDed.
  *
  * @return     9 bits, low for a key down.
  */
@@ -149,8 +148,8 @@ static uint16_t _SUPKeyScan(void) {
     for (int r = 0;r < ROWS;r++) {
         if ((select & (1 << r)) == 0) columns &= rowKeys[r];
     }
-    if ((select & 0x8000) == 0) columns &= 0x1F0;                                   // The mouse : a count of 0.
-    return columns;                                                                 // (The joystick : nothing.)
+    if ((select & 0xA000) != 0xA000) columns &= 0x100 | CONRead((uint8_t)(select >> 8));
+    return columns;
 }
 
 // *******************************************************************************************
@@ -173,6 +172,8 @@ static uint8_t _SUPKeyboardRead(MCS48STATE *cpu,int port) {
  */
 static void _SUPKeyboardWrite(MCS48STATE *cpu,int port,uint8_t data) {
     if (port != MCS48_PORT_P2) return;
+    CONSelect(keyboardP2,data);                                                     // (The mouse is read from here.)
+    keyboardP2 = data;
     bool level = (data & 0x40) != 0;
     if (level == serialNow) return;
     serialNow = level;
@@ -385,7 +386,8 @@ void SUPReset(void) {
     MCS48Reset(&supervisor);
     MCS48Reset(&keyboard);
     owedSupervisor = owedKeyboard = 0;
-    supervisorP2 = 0xFF;
+    supervisorP2 = keyboardP2 = 0xFF;
+    CONReset();
     serialNow = serialStart = true;
     edgeCount = 0;
     gcpInterrupt = false;

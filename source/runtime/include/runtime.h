@@ -41,7 +41,7 @@ void RNDRender(SDL_Surface *surface);
 
 void KBDProcessEvent(int scanCode,int modifiers,bool isDown);
 void USBDispatchPacket(USBREPORT *r);
-void SYSUpdateMouse(int wheel);
+void SYSMouseEvent(SDL_Window *window,const SDL_Event *event);
 void CTLProcessEvent(SDL_Event *e);
 
 int32_t FSMapErrorCode(void);

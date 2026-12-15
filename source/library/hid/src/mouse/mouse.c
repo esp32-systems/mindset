@@ -17,6 +17,7 @@
 
 static int32_t xMouse = HID_MOUSE_XMAX / 2;                                         // Initially in screen centre.
 static int32_t yMouse = HID_MOUSE_YMAX / 2;
+static int32_t xMoved = 0,yMoved = 0;                                               // Movement not yet taken, with no edges.
 static int32_t buttons = 0;
 static int32_t wheel = 0;                                                           // Total wheel movement, +ve away from the user.
 
@@ -26,6 +27,7 @@ static int32_t wheel = 0;                                                       
 void HIDMouseInitialise(void) {
     xMouse = HID_MOUSE_XMAX / 2;
     yMouse = HID_MOUSE_YMAX / 2;
+    xMoved = yMoved = 0;
     buttons = 0;
     wheel = 0;
 }
@@ -50,6 +52,7 @@ void HIDProcessMouseReport(USBREPORT *r) {
 
     xMouse = x;
     yMouse = y;
+    xMoved += dx;yMoved += dy;
     wheel += dWheel;                                                                // Add wheel clicks to the total.
 
     buttons = 0;                                                                    // Convert the button records into a bit record.
@@ -69,6 +72,18 @@ void HIDGetMouseStatus(int32_t *px,int32_t *py,int32_t *pButtons) {
     if (px != NULL) *px = xMouse;
     if (py != NULL) *py = yMouse;    
     if (pButtons != NULL) *pButtons = buttons;
+}
+
+/**
+ * @brief      Get how far the mouse has moved since this was last called : not stopped by the
+ *             edges, as the position is.
+ *
+ * @param      pdx   Right
+ * @param      pdy   Down
+ */
+void HIDGetMouseMovement(int32_t *pdx,int32_t *pdy) {
+    *pdx = xMoved;*pdy = yMoved;
+    xMoved = yMoved = 0;
 }
 
 /**

@@ -65,6 +65,7 @@
 #define DEFAULT_SETTINGS    (0x24)                                                  // A monitor, no beeper, cartridge 1,
 #define DEFAULT_POSITION    (0x6D)                                                  // cartridge 2, disk ; as SYS CONFIG starts.
 #define DEFAULT_ZONE        "GMT0BST,M3.5.0/1,M10.5.0"                              // The UK.
+#define DEFAULT_SPEED       (50)                                                    // Today's mice count finer than 1984's.
 #define DEFAULT_SERVER      "pool.ntp.org"
 
 #define SHIFT_FRAMES        (5 * MCH_FRAMES_PER_SECOND)                             // How long SHIFT is looked for,
@@ -76,6 +77,8 @@ static const char *fileName = NULL;                                             
 static uint8_t settings = DEFAULT_SETTINGS,position = DEFAULT_POSITION;             // As they are now,
 static uint8_t savedSettings,savedPosition;                                         // and in the file.
 static char zone[64] = DEFAULT_ZONE,server[64] = DEFAULT_SERVER;
+static bool mouseOnLeft = false;                                                    // The mouse's connector,
+static int mouseSpeed = DEFAULT_SPEED;                                              // and its speed, a percentage.
 static uint32_t timesSet;                                                           // CLKTimesSet() when the time was put in.
 static uint32_t frames;                                                             // Since the start (not a reset).
 static int changedFrames;                                                           // How long they have differed.
@@ -86,6 +89,8 @@ static bool ignored;                                                            
 //                                      The config file
 //
 // *******************************************************************************************
+
+static void _SETWrite(void);
 
 /**
  * @brief      Take one setting from the file. What isn't understood is left as it was.
@@ -106,12 +111,21 @@ static void _SETTake(const char *name,const char *value) {
         if (end != value && n >= 0 && n <= 0xFF) position = (uint8_t)n;
     } else if (strcmp(name,"timezone") == 0) {
         snprintf(zone,sizeof(zone),"%s",value);
+    } else if (strcmp(name,"mouse") == 0) {
+        if (strcmp(value,"left") == 0) mouseOnLeft = true;
+        if (strcmp(value,"right") == 0) mouseOnLeft = false;
+    } else if (strcmp(name,"mousespeed") == 0) {
+        int n = atoi(value);
+        if (n >= 1 && n <= 1000) mouseSpeed = n;
     } else if (strcmp(name,"timeserver") == 0) {
         snprintf(server,sizeof(server),"%s",value);
     } else {
         LOG("%s : %s isn't a setting",fileName,name);
     }
 }
+
+bool SETMouseOnLeft(void) { return mouseOnLeft; }
+int32_t SETMouseSpeed(void) { return mouseSpeed; }
 
 /**
  * @brief      Remove the spaces at both ends of some text.
@@ -135,6 +149,7 @@ static bool _SETRead(void) {
     int32_t size = FSRead(h,text,FILE_SIZE);
     FSClose(h);
     text[size > 0 ? size : 0] = '\0';
+    bool complete = strstr(text,"mousespeed") != NULL;                              // (From before it had the mouse ?)
     char *line = text;
     while (line != NULL) {
         char *next = strchr(line,'\n');
@@ -153,6 +168,7 @@ static bool _SETRead(void) {
         LOG("%s : cart1 and cart2 can't be the same",fileName);
         settings = (uint8_t)((settings & ~0x0F) | (DEFAULT_SETTINGS & 0x0F));
     }
+    if (!complete) _SETWrite();                                                     // Put in what it hasn't.
     return true;
 }
 
@@ -171,12 +187,15 @@ static void _SETWrite(void) {
         "cart1 = %-12d # Where programs are looked for : cartridge 1 is 1st, 2nd or 3rd,\n"
         "cart2 = %-12d # cartridge 2 likewise, and the disk is the one left.\n"
         "position = %02X        # The screen's position (hex)\n"
+        "mouse = %-12s # The keyboard connector it is in, right or left (the joystick has the other)\n"
+        "mousespeed = %-7d # A percentage\n"
         "# The board's clock : the time zone (as POSIX's TZ), and the NTP server asked if a\n"
         "# network cable is plugged in (nothing after the = for none).\n"
         "timezone = %s\n"
         "timeserver = %s\n",
         (settings & SETTINGS_TV) ? "tv" : "monitor",(settings & SETTINGS_BEEPER) ? "on" : "off",
-        (settings & 3) + 1,((settings >> 2) & 3) + 1,position,zone,server);
+        (settings & 3) + 1,((settings >> 2) & 3) + 1,position,
+        mouseOnLeft ? "left" : "right",mouseSpeed,zone,server);
     int32_t e = FSCreate((char *)fileName);
     int32_t h = (e < 0) ? e : FSOpen((char *)fileName);
     if (h >= 0) {

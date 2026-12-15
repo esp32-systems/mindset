@@ -16,3 +16,5 @@
 
 Keys : F12 opens the disk menu (ALT-F12 is the Mindset's RESET, so ALT-RESET),
        F10 stops in the debugger (the Mindset's F10 is on Num Lock).
+Mouse : click in the window to use it ; the middle button lets it go again.
+Joystick : a gamepad, or the numeric keypad (0 and . are its buttons).

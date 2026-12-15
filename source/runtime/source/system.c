@@ -109,15 +109,7 @@ int SYSPollUpdate(void) {
         if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) {   // Handle other keys, which may go up or down.
             KBDProcessEvent(event.key.scancode,SDL_GetModState(),event.type == SDL_EVENT_KEY_DOWN);
         }
-        if (event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN   // Mouse button/position update
-                                                        || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
-            SYSUpdateMouse(0);
-        }
-        if (event.type == SDL_EVENT_MOUSE_WHEEL) {                                  // Handle scroll wheel events.
-            int dy = event.wheel.integer_y;                                         // Whole clicks, +ve away from the user.
-            if (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) dy = -dy;          // Undo "natural" scrolling, as USB reports are not flipped.
-            if (dy != 0) SYSUpdateMouse(dy);
-        }
+        SYSMouseEvent(mainWindow,&event);                                           // The mouse (and losing it).
         if (event.type >= SDL_EVENT_GAMEPAD_AXIS_MOTION && event.type <= SDL_EVENT_GAMEPAD_REMOVED) {
             CTLProcessEvent(&event);                                                // Gamepads.
         }

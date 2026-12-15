@@ -242,7 +242,7 @@ Each stage ends with something that can be seen working.
 - Done when: the BIOS's beep, GW-BASIC's SOUND and PLAY, and the demonstration
   disk sound right.
 
-### 10. Mouse, joystick and gamepads
+### 10. Mouse, joystick and gamepads (done)
 
 - The USB mouse into the keyboard 8749's movement counters and buttons; a USB
   gamepad (or the numeric keypad) as the joystick.
@@ -281,6 +281,12 @@ Each stage ends with something that can be seen working.
 - Vyper's busy scenes are the hardest seen so far : they run at 80-92% of full speed,
   and the sound breaks up there. The sound itself is only 2-3% of the time, so find
   what is (the GCP, the display or the 80186 : not yet measured).
+- Look at moving things to core 1. The emulator runs on core 0, and core 1 has little to
+  do. Measure first, then try what can be separated most cleanly : drawing the display
+  (from a copy of the Mindset's frame buffer and registers, a frame behind), the two
+  MCS-48s (joined to the 80186 only by the 8042's few registers and INT3), the sound.
+  The GCP is harder, as the 80186 sees its memory change as it works. Weigh what is saved
+  against the copying, the waiting and the sharing of the PSRAM and the cache.
 - Done when: DOS, Lumena and Vyper run at full speed on the board.
 
 ### 13. Cross development and documents
@@ -350,6 +356,32 @@ line between them is no longer needed, and the only interface left is the
 - Consider a hard drive : `format-hard-disk.imd` shows the Mindset
   had one. Find its controller (ports, the BIOS's support, DOS's driver) from the
   disks and the documents, and emulate it with an image file on the storage.
+
+### 17. VisiOn and its applications
+
+Port VisiCorp's VisiOn (the first graphical desktop for the PC, 1983) and its applications
+to the Mindset, using https://git.sr.ht/~nkali/vision-sdk : its notes on how VisiOn works
+(`note/index.md`, and the `braindump`), and the tools and sample application it links to
+(https://git.sr.ht/~nkali/vision-homebrew-test-app).
+
+- What VisiOn wants, from those notes : an IBM PC XT with a hard disk, a 640 x 200 display,
+  and a Mouse Systems mouse on COM1, by interrupts (IRQ4). Find out how much memory it
+  needs : the Mindset has 256K.
+- So it needs the hard drive first (stage 16), or another way to give it one.
+- The display : see whether it writes to B8000 as a CGA's, or uses the ports as well, which
+  the IBM trap (stage 8) would have to catch. Its drawing could then use the GCP.
+- The mouse : either a serial module (stage 16) with a Mouse Systems mouse on it, or
+  VisiOn's mouse driver replaced by one that asks the Mindset's BIOS (INT EEH, AH=1FH).
+  The second is the real port : it would run on a real Mindset, with its own mouse.
+- It is known not to run on an IBM PC AT or in most emulators, so expect it to depend on the
+  PC's hardware and timing.
+- Its disks are encrypted and copy protected. VisiOn itself is still somebody's copyright
+  (the SDK's licence says so ; the SDK's own files are MIT), so its disks and any patched
+  copies don't go in the repository without a decision on that.
+- **To decide** : the rule so far is that no code is copied except from /aux/claude. This
+  stage would use the SDK's, with its licence kept.
+- Done when: VisiOn starts, its windows and menus work with the mouse, and its word
+  processor, spreadsheet and graph applications run.
 
 ## Risks
 

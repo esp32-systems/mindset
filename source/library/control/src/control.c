@@ -360,6 +360,17 @@ static void _MemWrite(void) {
 }
 
 /**
+ * @brief      MOUSE : move it, by X and Y (hex, 16 bits, signed), and hold its buttons
+ *             (bit 0 left, bit 2 right) from now on.
+ */
+static void _Mouse(void) {
+    uint32_t x,y,buttons;
+    if (!_Number(1,&x) || !_Number(2,&y) || !_Number(3,&buttons)) { _Error("arguments",0);return; }
+    MCHMoveMouse((int16_t)x,(int16_t)y,(uint8_t)buttons);
+    _Reply("OK");
+}
+
+/**
  * @brief      TIME : set the clock (seconds since 1970, UTC), or with no argument, only ask.
  *             The reply is the local time, year month day hour minute second (decimal), or
  *             nothing if it isn't known.
@@ -427,6 +438,7 @@ static void _Execute(void) {
     else if (strcmp(word,"MEMWRITE") == 0) _MemWrite();
     else if (strcmp(word,"RESET") == 0) { MCHReset();_Reply("OK"); }
     else if (strcmp(word,"TIME") == 0) _Time();
+    else if (strcmp(word,"MOUSE") == 0) _Mouse();
     else if (strcmp(word,"PAUSE") == 0) { paused = true;_Reply("OK"); }
     else if (strcmp(word,"RESUME") == 0) { paused = false;_Reply("OK"); }
     else _Error("unknown command",0);

@@ -452,9 +452,8 @@ the module's as right.
   interrupt, inverted *(MAME)*.
 - It keeps the real time clock and the SYS CONFIG screen's settings (below).
 - The keyboard 8749 drives a matrix of 11 rows (P1 bits 0-7, P2 bits 0-2,
-  low active) and reads 9 columns (its data bus and T1). P2 bit 7 low reads the
-  mouse instead: bit 4 picks the axis, bit 3 the low or high nibble of a
-  movement counter. P2 bit 5 low reads the joystick *(MAME)*.
+  low active) and reads 9 columns (its data bus and T1). P2 bits 5 and 7 low
+  read the mouse and joystick connectors instead (below).
 - 84 keys, 10 function keys, a SYS CONFIG key, and an on/off rocker that resets
   the keyboard's processor.
 - The serial line (keyboard ROM 372-3A5) : the 8749 sends a byte as P2 bit 6
@@ -464,6 +463,36 @@ the module's as right.
   polls T0 for it (JNT0 at 101, 121, ...). The emulator keeps the line's
   changes with where in the scanline they fell (`supervisor.c`).
 - At start up the supervisory 8042 turns the red LED on.
+
+### The mouse and the joysticks
+
+The keyboard has two connectors, read alike (the 8749's ROM, 236-298, about 50
+times a second). P2 bit 5 low selects the BIOS's device A, the left one; P2 bit 7
+low selects device B, the right one. (Which is which side: the ISV Toolkit's IDA
+calls the left one port A.) Then four reads of the bus:
+
+| P2 | Bus bits 0-3 |
+| --- | --- |
+| bit 4 high, bit 3 high | X, low half |
+| bit 4 high, bit 3 low | X, high half |
+| bit 4 low, bit 3 low | Y, high half |
+| bit 4 low, bit 3 high | Y, low half |
+
+- Bus bits 4 and 5 are buttons 1 (a mouse's left) and 2, low when pressed.
+- **A mouse** gives signed bytes: how far it has moved since it was last read,
+  right and down positive *(the directions checked with Lumena and Designer)*.
+- **A joystick** gives its switches, low when closed, in either half of either
+  axis: bit 0 up, 1 down, 2 left, 3 right.
+- The 8749 sends the 8042 five bytes: 60 + A's buttons (bits 2-3) and B's (bits
+  0-1), A's X and Y, B's X and Y. It does so when the buttons change, when a
+  byte's halves differ, or when a byte isn't what it was. So steady movement of
+  -1 (FF) or 11H, 22H ... a read isn't all sent.
+- The BIOS's keyboard interrupt (F800:0874-0941) adds the movements up, and INT EEH
+  AH=1FH (F800:13A0) gives them and sets them to 0: AL and AH the switches and
+  buttons of A and B (bits 0-3 and 4-5), BX and CX A's X and Y, DX and SI B's.
+  A joystick's switches are added to its X and Y too, which mean nothing.
+- The Service Manual's diagnostics want the mouse on the right and the joystick
+  on the left; IDA wants the mouse on the left; Lumena takes either.
 
 ### The clock and the settings
 

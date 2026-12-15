@@ -72,6 +72,16 @@ uint16_t TRPPortRead(uint16_t port);
 void TRPPortWrite(uint16_t port,uint16_t data);
 
 //
+//      The mouse and the joysticks (controllers.c), in the keyboard's connectors.
+//
+void CONReset(void);
+void CONUpdate(void);                                                               // Read the real ones : once a frame.
+void CONSelect(uint8_t was,uint8_t now);                                            // The keyboard's 8749 has changed its P2,
+uint8_t CONRead(uint8_t p2);                                                        // and reads its bus.
+bool SETMouseOnLeft(void);                                                          // From mindset.cfg : the mouse's connector,
+int32_t SETMouseSpeed(void);                                                        // and its speed, a percentage.
+
+//
 //      What is remembered while the machine is off (settings.c), in the 8042's RAM.
 //
 void SETRestore(uint8_t *ram);                                                      // The 8042 has reset : put it all back.

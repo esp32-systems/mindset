@@ -292,6 +292,8 @@ def Main():
   poke <address> <byte> ...     change memory (RAM only)
   reset                         reset the Mindset (the disks stay in)
   pause / resume                stop and start the Mindset
+  mouse <dx> <dy> [l][r]        move the mouse (decimal, right and down), and hold its left
+                                and right buttons down (until the next mouse command)
   time [set]                    show the emulator's clock, or set it (and the Mindset's) from
                                 this computer's
 
@@ -399,6 +401,15 @@ def Run(c,words):
         c.link.Command("MEMWRITE","{0:X}".format(Number(words[0])),Hex(data))
     elif command == "reset":
         c.link.Command("RESET")
+    elif command == "mouse":
+        Need(words,2,3,"mouse <dx> <dy> [l][r]")
+        held = words[2].lower() if len(words) > 2 else ""
+        try:
+            dx,dy = int(words[0]),int(words[1])
+        except ValueError:
+            raise ControlError("The distances are numbers")
+        c.link.Command("MOUSE","{0:X}".format(dx & 0xFFFF),"{0:X}".format(dy & 0xFFFF),
+                       "{0:X}".format((1 if "l" in held else 0) | (4 if "r" in held else 0)))
     elif command == "time":
         Need(words,0,1,"time [set]")
         if words and words[0].lower() != "set":

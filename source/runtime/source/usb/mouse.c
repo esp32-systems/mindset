@@ -11,38 +11,81 @@
 
 #include "runtime.h"
 
-static bool hasMousePacket = false;
-static int lastX,lastY;
+//
+//      The window takes the mouse when it is clicked in (that click does nothing else), as
+//      the Mindset's pointer goes by how far the mouse moves, and the PC's would stop at the
+//      edge of the screen. The middle button, or going to another window, lets it go.
+//
+static bool captured = false;                                                       // The window has it.
+static bool clicking = false;                                                       // The click that took it isn't over.
+static float owedX = 0,owedY = 0;                                                   // Parts of a count, carried.
 
 /**
- * @brief      Convert SDL mouse to packet information.
+ * @brief      Take the mouse, or let it go.
+ */
+static void _SYSCapture(SDL_Window *window,bool take) {
+    if (take == captured) return;
+    if (!SDL_SetWindowRelativeMouseMode(window,take)) return;
+    captured = take;
+    clicking = take;
+    owedX = owedY = 0;
+    SDL_SetWindowTitle(window,take ? "Mindset (middle button lets the mouse go)" : "Mindset");
+}
+
+/**
+ * @brief      Send a report, as a USB mouse does.
  *
+ * @param[in]  dx     Movement right
+ * @param[in]  dy     and down
  * @param[in]  wheel  Wheel movement, +ve away from the user, as in the USB report.
  */
-void SYSUpdateMouse(int wheel) {
-    static uint8_t packet[9];                                                       // The mouse packet.
-    static USBREPORT report;                                                        // The report.
-    float fx,fy;
+static void _SYSReport(int dx,int dy,int wheel) {
+    uint8_t packet[9];                                                              // The mouse packet.
+    USBREPORT report;                                                               // The report.
+    SDL_MouseButtonFlags buttons = SDL_GetMouseState(NULL,NULL);
+    if (buttons == 0) clicking = false;
+    if (!captured || clicking) buttons = 0;
 
-    SDL_MouseButtonFlags buttons = SDL_GetMouseState(&fx,&fy);                      // Converted to absolute position
-    int x = (int)fx,y = (int)fy;                                                    // SDL3 gives the position as floats.
-    if (!hasMousePacket) {                                                          // First time, no movement : start from here.
-        lastX = x;lastY = y;hasMousePacket = true;
-    }
-    int dx = x - lastX;                                                             // Convert back to an offset.
-    int dy = y - lastY;
-    for (int i = 0;i < 9;i++) packet[i] = 0;                                        // Erase the packet data.
-    packet[0] = dx & 0xFF;packet[1] = (dx >> 8) & 0xFF;                             // Convert offset to packet data
-    packet[2] = dy & 0xFF;packet[3] = (dy >> 8) & 0xFF;  
+    packet[0] = dx & 0xFF;packet[1] = (dx >> 8) & 0xFF;                             // Offsets
+    packet[2] = dy & 0xFF;packet[3] = (dy >> 8) & 0xFF;
     packet[4] = wheel & 0xFF;packet[5] = (wheel >> 8) & 0xFF;                       // Wheel movement
     packet[6] = (buttons & SDL_BUTTON_LMASK) ? 0xFF:0x00;                           // LMB
-    packet[7] = (buttons & SDL_BUTTON_MMASK) ? 0xFF:0x00;                           // MMB
+    packet[7] = 0x00;                                                               // (The middle one is ours.)
     packet[8] = (buttons & SDL_BUTTON_RMASK) ? 0xFF:0x00;                           // RMB
 
     report.type = 'M';                                                              // Build the USB report.
     report.vid = report.pid = 0;report.device = report.instance = 0;
     report.data = packet;report.length = 9;
-
     USBDispatchPacket(&report);
-    lastX = x;lastY = y;                                                            // Save mouse absolute position.
+}
+
+/**
+ * @brief      Handle an SDL mouse event, or the window losing the keyboard.
+ */
+void SYSMouseEvent(SDL_Window *window,const SDL_Event *event) {
+    int dx = 0,dy = 0,wheel = 0;
+    switch (event->type) {
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            if (event->button.button == SDL_BUTTON_MIDDLE) _SYSCapture(window,false);
+            else _SYSCapture(window,true);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            _SYSCapture(window,false);break;
+        case SDL_EVENT_MOUSE_MOTION:
+            if (!captured) return;
+            owedX += event->motion.xrel;owedY += event->motion.yrel;                // SDL 3 gives floats.
+            dx = (int)owedX;dy = (int)owedY;
+            owedX -= (float)dx;owedY -= (float)dy;
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            if (!captured) return;
+            wheel = event->wheel.integer_y;                                         // Whole clicks, +ve away from the user.
+            if (event->wheel.direction == SDL_MOUSEWHEEL_FLIPPED) wheel = -wheel;   // Undo "natural" scrolling, as USB
+            break;                                                                  // reports are not flipped.
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            break;
+        default:
+            return;
+    }
+    _SYSReport(dx,dy,wheel);
 }
