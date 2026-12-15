@@ -42,7 +42,7 @@ Hardware facts are in `hardware.md`.
 - **Run two microcontrollers' real ROMs** (supervisory 8042, keyboard 8749)
   on an MCS-48 core, rather than imitating them. Their protocols with the 80186
   are not documented; their ROMs are 2K each and the core is small. Later
-  (stage 15), once the machine boots, the two can be replaced together by code
+  (stage 16), once the machine boots, the two can be replaced together by code
   that does what they do, using a log of what passes between them and the 80186
   as the specification.
 - **Emulate what the sound 8042 does, not the 8042 itself.** The Developer's
@@ -140,7 +140,7 @@ Each stage ends with something that can be seen working.
   Log how fast each runs, and the time the three take together as a share of real
   time, so the headroom left for the display, GCP, floppy and sound is known
   before they are written. If it is too tight, decide then whether the MCS-48s go
-  on the second core, or the keyboard 8749 is replaced sooner (stage 15).
+  on the second core, or the keyboard 8749 is replaced sooner (stage 16).
 - Done when: a disassembly of the three ROMs reads as sensible code, and the
   three CPUs together run faster than real time on the board, with the share of a
   core they take recorded in `status.md`. The supervisory and keyboard ROMs are
@@ -315,7 +315,34 @@ Each stage ends with something that can be seen working.
 - Done when: the BIOS finds a cartridge image and starts it, and a RAM
   cartridge formatted through the BIOS keeps its files after a restart.
 
-### 15. Replacing the supervisory and keyboard processors (later)
+### 15. A virtual hard drive
+
+A hard drive for DOS, without emulating the Mindset's real one : no controller, its ports or
+its timing. The emulator does the work itself, when DOS asks for sectors.
+
+- The way in : DOS reads and writes a disk by sector number through a block device driver. So a
+  small driver of our own (loaded by CONFIG.SYS), whose requests are handed to the emulator
+  by one port nothing else uses. The emulator copies the sectors straight to or from memory.
+  Nothing in DOS or the BIOS is patched.
+- What it holds : an image file on the storage (the SD card, or the PC), a FAT disk the PC's
+  tools can read and write as well. MS-DOS 2.x has only 12 bit FATs, at most 4,084 clusters,
+  so about 32MB with 8K clusters.
+- Look at using a directory on the storage in place of an image, so files can be copied with
+  no tools. MS-DOS 2.x has no way to add a drive by file (that came with 3.1), so the emulator
+  would have to make up a FAT from the directory : harder, above all for writing. An image
+  first.
+- Starting from it, with no floppy : see what the BIOS can start from (the load priority on the
+  SYS CONFIG screen is the cartridges and the disk), so perhaps from a cartridge (stage 14) that
+  loads DOS from the image.
+- Programs that use the real drive's controller or INT 13H won't see it. `format-hard-disk.imd`
+  shows the Mindset had one : see what DOS's own driver expects, in case ours can take its
+  place.
+- `-hard <file>` on the PC, `mindset/hard.img` on the board, and the disk menu and `control.py`
+  show it. The driver goes on a disk in `software`, with its source.
+- Done when: DOS has a drive C, files copied to it are there after a restart and can be read by
+  the PC, and programs run from it.
+
+### 16. Replacing the supervisory and keyboard processors (later)
 
 Done only after DOS and the applications run (stage 12), when the real ROMs
 have shown what they do. The two go together: with both replaced, the serial
@@ -344,7 +371,7 @@ line between them is no longer needed, and the only interface left is the
 - Done when: the logs match for all of the above, and DOS, SYS CONFIG and
   Lumena behave the same with either.
 
-### 16. Extras (optional)
+### 17. Extras (optional)
 
 - RS-232 module (an 8250) on the UEXT connector / a TCP port.
 - Parallel printer module to a file.
@@ -353,11 +380,8 @@ line between them is no longer needed, and the only interface left is the
   the 640 x 400 picture one row a line, with 40 black rows above and below. Less
   to draw and no uneven 3-row scaling of the 400 line modes; check monitors and
   TVs take it.
-- Consider a hard drive : `format-hard-disk.imd` shows the Mindset
-  had one. Find its controller (ports, the BIOS's support, DOS's driver) from the
-  disks and the documents, and emulate it with an image file on the storage.
 
-### 17. VisiOn and its applications
+### 18. VisiOn and its applications
 
 Port VisiCorp's VisiOn (the first graphical desktop for the PC, 1983) and its applications
 to the Mindset, using https://git.sr.ht/~nkali/vision-sdk : its notes on how VisiOn works
@@ -367,10 +391,11 @@ to the Mindset, using https://git.sr.ht/~nkali/vision-sdk : its notes on how Vis
 - What VisiOn wants, from those notes : an IBM PC XT with a hard disk, a 640 x 200 display,
   and a Mouse Systems mouse on COM1, by interrupts (IRQ4). Find out how much memory it
   needs : the Mindset has 256K.
-- So it needs the hard drive first (stage 16), or another way to give it one.
+- It needs the hard drive first (stage 15) : see whether VisiOn goes through DOS for it, as it
+  must to use a virtual one.
 - The display : see whether it writes to B8000 as a CGA's, or uses the ports as well, which
   the IBM trap (stage 8) would have to catch. Its drawing could then use the GCP.
-- The mouse : either a serial module (stage 16) with a Mouse Systems mouse on it, or
+- The mouse : either a serial module (stage 17) with a Mouse Systems mouse on it, or
   VisiOn's mouse driver replaced by one that asks the Mindset's BIOS (INT EEH, AH=1FH).
   The second is the real port : it would run on a real Mindset, with its own mouse.
 - It is known not to run on an IBM PC AT or in most emulators, so expect it to depend on the
@@ -426,7 +451,7 @@ to the Mindset, using https://git.sr.ht/~nkali/vision-sdk : its notes on how Vis
 - **No demos and no test programs** to begin with (see Rules).
 - **Sound by function**: the sound 8042 is a synthesiser, not a running ROM.
 - **The supervisory and keyboard processors**: their real ROMs run; replacing
-  them together is stage 15, later.
+  them together is stage 16, later.
 
 ## Useful references
 

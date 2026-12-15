@@ -40,4 +40,4 @@ as stages are done.
 | What | Stage |
 | --- | --- |
 | The border : it is black | later |
-| The module bays (8080-81FF) other than the stereo module | 16 |
+| The module bays (8080-81FF) other than the stereo module | 17 |
