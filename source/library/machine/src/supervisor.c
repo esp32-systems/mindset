@@ -62,7 +62,8 @@ static MCS48STATE keyboard;                                                     
 static int64_t owedSupervisor,owedKeyboard;                                         // Thousandths of a cycle, carried.
 
 static uint16_t rowKeys[ROWS];                                                      // Each row's columns, low for a key down
-static uint8_t typedKey,typedShift;                                                 // A key MCHTypeText() has down (0 none).
+static uint8_t typedKey,typedShift;                                                 // A key MCHTypeText() has down (0 none),
+                                                                                    // and SHIFT or ALT with it.
 static uint8_t supervisorP2;                                                        // The 8042's P2, as it drives it
 static bool gcpInterrupt;                                                           // The GCP's interrupt (gcp.c), which
                                                                                     // shares INT3 and reads on P1 bit 7.
@@ -125,9 +126,9 @@ void SUPUpdateKeys(void) {
  * @param[in]  key    The USB key (0 none)
  * @param[in]  shift  With left SHIFT
  */
-void SUPTypeKey(uint8_t key,bool shift) {
+void SUPTypeKey(uint8_t key,uint8_t modifier) {
     typedKey = key;
-    typedShift = (key != 0 && shift) ? KEY_LEFTSHIFT : 0;
+    typedShift = (key != 0) ? modifier : 0;                                         // (SHIFT, ALT, or 0.)
 }
 
 /**
@@ -207,13 +208,14 @@ static bool _SUPSerialLevel(void) {
 }
 
 /**
- * @brief      The 8042's test inputs : T0 the serial line, T1 the FDC's interrupt
- *             (inverted : high, as there is none yet).
+ * @brief      The 8042's test inputs : T0 the serial line, T1 the FDC's interrupt latch
+ *             (inverted, low while it is set) *(MAME)*.
  */
 static bool _SUPSupervisorTest(MCS48STATE *cpu,int pin) {
     (void)cpu;
     if (pin == 0) return _SUPSerialLevel();
-    return pin != 2;
+    if (pin == 1) return !FDCInterrupt();
+    return true;
 }
 
 /**

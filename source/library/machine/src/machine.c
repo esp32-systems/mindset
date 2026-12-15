@@ -172,6 +172,7 @@ static inline int _MCHLineCycles(int64_t *owed,int64_t hz) {
  */
 static void _MCHEndOfLine(void) {
     SUPRunLine();
+    FDCEndOfLine();                                                                 // Seeks and commands, by the line.
     P186Sync(CPU86CyclesNow());
     int line = scanline;
     if (++scanline == MCH_LINES_PER_FRAME) {
@@ -252,26 +253,40 @@ void MCHTypeText(const char *text,int delaySeconds) {
     typeFrame = frameCount + (uint32_t)delaySeconds * MCH_FRAMES_PER_SECOND;
 }
 
-#define TYPE_SYS_CONFIG     ('\x01')                                                // Stands for SYS CONFIG in the text.
+#define TYPE_SYS_CONFIG     ('\x01')                                                // Stands for SYS CONFIG in the text,
+#define TYPE_ALT_RESET      ('\x02')                                                // and for ALT-RESET.
 
 /**
- * @brief      The USB key for a character, and whether it needs SHIFT.
+ * @brief      The USB key for a character, and the key held with it (SHIFT, ALT, or 0).
  *
  * @return     The key, 0 if it can't be typed.
  */
-static uint8_t _MCHKeyFor(char c,bool *shift) {
+static uint8_t _MCHKeyFor(char c,uint8_t *modifier) {
     static const char punctuation[] = " -=[]\\;',./`";
     static const uint8_t punctuationKeys[] = { KEY_SPACE,KEY_MINUS,KEY_EQUAL,KEY_LEFTBRACE,KEY_RIGHTBRACE,
                                               KEY_BACKSLASH,KEY_SEMICOLON,KEY_APOSTROPHE,KEY_COMMA,
                                               KEY_DOT,KEY_SLASH,KEY_GRAVE };
-    *shift = (c >= 'A' && c <= 'Z');
+    *modifier = (c >= 'A' && c <= 'Z') ? KEY_LEFTSHIFT : 0;
     if (c >= 'a' && c <= 'z') return KEY_A + (c - 'a');
     if (c >= 'A' && c <= 'Z') return KEY_A + (c - 'A');
     if (c >= '1' && c <= '9') return KEY_1 + (c - '1');
     if (c == '0') return KEY_0;
     if (c == '\n') return KEY_ENTER;
     if (c == TYPE_SYS_CONFIG) return KEY_F11;                                       // (SYS CONFIG is on F11.)
+    if (c == TYPE_ALT_RESET) {                                                      // (RESET is on F12.)
+        *modifier = KEY_LEFTALT;
+        return KEY_F12;
+    }
     for (int i = 0;punctuation[i] != '\0';i++) if (punctuation[i] == c) return punctuationKeys[i];
+    static const char shifted[] = ")!@#$%^&*(_+{}|:\"<>?~";                          // The same keys, shifted : the
+    static const char unshifted[] = "0123456789-=[]\\;',./`";                          // character each is on.
+    for (int i = 0;shifted[i] != '\0';i++) {
+        if (shifted[i] == c) {
+            uint8_t key = _MCHKeyFor(unshifted[i],modifier);
+            *modifier = KEY_LEFTSHIFT;
+            return key;
+        }
+    }
     return 0;
 }
 
@@ -281,18 +296,32 @@ static uint8_t _MCHKeyFor(char c,bool *shift) {
 static void _MCHTypeUpdate(void) {
     if (typing == NULL || frameCount < typeFrame) return;
     static bool down = false;
-    if (down) {                                                                     // Up, and on to the next.
-        SUPTypeKey(0,false);
+    static uint8_t heldKey = 0,heldModifier = 0;                                    // A key waiting for its modifier.
+    if (heldKey != 0) {                                                             // The modifier is down : now the key.
+        SUPTypeKey(heldKey,heldModifier);
+        heldKey = 0;
+        down = true;
+    } else if (down) {                                                                     // Up, and on to the next.
+        SUPTypeKey(0,0);
         down = false;
         if (*typing == '\0') typing = NULL;
     } else if (*typing != '\0') {                                                   // The next down.
         char c = *typing++;
+        if (c == '\\' && *typing == 'p') {                                             // \p : a second's pause.
+            typing++;
+            typeFrame = frameCount + MCH_FRAMES_PER_SECOND;
+            return;
+        }
         if (c == '\\' && *typing == 'n') { c = '\n';typing++; }                        // \n : RETURN
         if (c == '\\' && *typing == 'c') { c = TYPE_SYS_CONFIG;typing++; }            // \c : SYS CONFIG
-        bool shift;
-        uint8_t key = _MCHKeyFor(c,&shift);
-        if (key != 0) {
-            SUPTypeKey(key,shift);
+        if (c == '\\' && *typing == 'r') { c = TYPE_ALT_RESET;typing++; }             // \r : ALT-RESET
+        uint8_t modifier;
+        uint8_t key = _MCHKeyFor(c,&modifier);
+        if (key != 0 && modifier != 0) {                                            // SHIFT or ALT first, on its own
+            SUPTypeKey(modifier,0);                                                 // (the BIOS sees it go down before
+            heldKey = key;heldModifier = modifier;                                  // the key).
+        } else if (key != 0) {
+            SUPTypeKey(key,0);
             down = true;
         }
     } else {
@@ -306,6 +335,7 @@ static void _MCHTypeUpdate(void) {
  */
 void MCHRunFrame(void) {
     _MCHTypeUpdate();
+    DSKUpdate();                                                                    // Disks written : saved after a while.
     SUPUpdateKeys();                                                                // The keyboard, once a frame.
     #ifdef CPU_DEBUGGER
     DBGExecute(MCH_CYCLES_PER_FRAME);
@@ -359,6 +389,7 @@ void MCHReset(void) {
     lineLeft = _MCHLineCycles(&owed86,MCH_CPU_HZ);
     VIDReset(vram);
     GCPReset();
+    FDCReset();
 }
 
 // *******************************************************************************************

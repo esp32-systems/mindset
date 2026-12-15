@@ -16,7 +16,8 @@ as stages are done.
 
 | What | MAME | Here |
 | --- | --- | --- |
-| Which DMA request the floppy uses | DRQ1, shared with the IBM trap | Not yet wired. `hardware.md` gives DRQ0. Stage 7 / 8. |
+| The 8272 | MAME's full controller, with the drives' timing | At command level : a command runs a few scanlines after its last byte, a seek after its steps (specify's step rate), and the data moves by DMA at once. The 5.25" drives are always ready. |
+| The supervisory 8042's RAM | (MAME's 8042) | 128 bytes, wrapping at 7F : the BIOS reads the key with host command 8C, RAM AC, which is 2C. |
 | The 80186's timer inputs (TMR IN0, IN1) | Left as MAME's 80186 has them | Taken as held high, so the timers count. Agrees with MAME's start up timing. |
 | Port 804C | Not mapped | A stub that reads FFFF : the BIOS reads it and throws it away. |
 | INT2's line | Fixed at line 398 of 480 | The picture line register 2 gives (MAME's own reckoning of its position, `199 - y`). One of the two is wrong for some value. |
@@ -32,7 +33,6 @@ as stages are done.
 | What | Stage |
 | --- | --- |
 | The time a GCP transfer takes (it is instant) | later |
-| The floppy controller (8050-8062) | 7 |
 | The IBM trap (0000-7FFF, 8040, 8048) | 8 |
 | The sound 8042 (82A0-82A3) : the BIOS waits on it for about 40 seconds | 9 |
 | The module bays (8080-81FF), the mouse and the joystick (the 8749 reads no movement and nothing pressed) | 10 |

@@ -301,7 +301,11 @@ void MCS48Reset(MCS48STATE *cpu) {
     cpu->psw = 0x08;
     cpu->f1 = false;
     cpu->memoryBank = false;
-    cpu->ramMask = (cpu->kind == MCS48_UPI41) ? 0xFF : 0x7F;
+    cpu->ramMask = 0x7F;                                                            // 128 bytes : the 8049 / 8749 and the
+                                                                                    // 8042 (the UPI-42AH's 256 aren't the
+                                                                                    // Mindset's : its 8042 reads its RAM
+                                                                                    // for host commands 80-FF at command
+                                                                                    // + 20h, so 8C, the key, is 2C).
     cpu->latch[MCS48_PORT_BUS] = cpu->latch[MCS48_PORT_P1] = cpu->latch[MCS48_PORT_P2] = 0xFF;
     cpu->timer = 0;cpu->prescale = 0;
     cpu->timerRunning = cpu->counterRunning = false;

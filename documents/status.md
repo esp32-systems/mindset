@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 4.
+Last updated: 15th December 2026, during stage 7.
 
 ## Done
 
@@ -17,6 +17,7 @@ Last updated: 15th December 2026, after stage 4.
 | 4 | The supervisory 8042 and the keyboard 8749, joined and connected; `-type` | `facdffb` |
 | 5 | The display processor : registers, modes, palette, INT1 / INT2; `-seconds`, `-screenshot` | `dc332c7` |
 | 6 | The GCP (in progress) : transfers, right to left, collision; the Developer's Guide as a clean PDF | `fb65e50` |
+| 7 | Floppy disks (in progress) : the 8272, IMD disks, MS-DOS boots and writes | (this commit) |
 
 ### Stage 1 in detail
 
@@ -201,6 +202,34 @@ Last updated: 15th December 2026, after stage 4.
 - Left : the time a transfer takes, and the plan's checks with the diagnostics disk and Lumena, which need floppy
   disks (stage 7). So stage 6 isn't marked done.
 
+### Stage 7 so far
+
+- `source/library/machine/src/fdc.c` : the 8272 at command level (specify, sense
+  drive, recalibrate, seek, sense interrupt, read / write (deleted) data, read
+  track, read ID, format), the ports 8050-8062, DMA channel 1 through port 8054
+  with the 8058 count giving TC, the interrupt latch (INT0, cleared by reading
+  805C ; the 8042's T1, inverted).
+- `source/library/machine/src/disk.c` : two drives ; ImageDisk files read as they
+  are (each track's sectors with their own IDs), plain 160K-360K images by size ;
+  a written disk is saved 2 seconds after the last write, and when the emulator
+  closes. Files come from the storage : `-storage <dir>` with `-disk0` / `-disk1`
+  on the PC, `mindset/disk0.imd` on the board's SD card.
+- **A stage 4 bug found** : the 8042 has 128 bytes of RAM, not 256, so every key
+  read as 00 (the BIOS reads the key at RAM 2C as host command 8C). Keys now
+  work : ALT-RESET leaves the SYS CONFIG screen and the BIOS boots the disk.
+- `-type` : `\r` ALT-RESET, `\p` a second's pause, shifted punctuation (`>` etc.),
+  and a modifier is pressed a frame before its key.
+- The board : the rows above and below the picture are black (they were the
+  Mindset's border colour).
+- **The check** : `-disk0 05dos.imd -type '\r…'` boots MS-DOS (`05dos.imd` is
+  2.00), its AUTOEXEC's DIR shows the files, `ver > hello.txt` writes a file and
+  `type hello.txt` reads it back, and it is still there after a restart from the
+  saved image.
+- Left : `ms211.imd` (MS-DOS 2.11) boots and runs, but its 640 x 200 x 2 bit
+  screen shows as vertical strips (a display or GCP problem ; or it wants the IBM
+  trap, stage 8). The disk menu (the c65-emulator's) to change disks. The board
+  not yet tried with a disk.
+
 ## Disassemblies
 
 `documents/disassembly` has straight disassemblies of the four ROMs (the BIOS, and
@@ -212,9 +241,11 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 6's rest** (checks with the diagnostics disk and Lumena, after stage 7), then **stage 7, floppy disks and DOS** (Vyper, in
-`downloads/vyper`, needs 6, 7 and probably 9 and 10). The BIOS now sits in its
-configuration screen : after it, it boots from a cartridge or the disk.
+**Stage 7's rest** : the disk menu, `ms211.imd`'s screen, the board with a disk.
+Then **stage 6's rest** (checks with `15diag.imd` and Lumena, `06lumen.imd`).
+Vyper (`downloads/vyper`) needs 6, 7 and probably 9 and 10. Every start shows
+the SYS CONFIG screen ("Power Fail" : the clock isn't written) ; ALT-RESET
+(`\r` in `-type`) leaves it.
 
 ## Building and running
 
@@ -229,7 +260,8 @@ make serial                     # the board's log (picocom)
 - PC options : `build/mindset --help`. `-headless` (no window), `-fast` (flat
   out), `-debug` (start in the debugger), `-trace <n>` (MAME's trace layout,
   then stop), `-replay <file>` (MAME's I/O values), `-listing <dir>` (the ROM
-  disassemblies, then stop), `-type <text>` / `-typedelay <s>` (type keys; `\n` RETURN, `\c` SYS CONFIG),
+  disassemblies, then stop), `-type <text>` / `-typedelay <s>` (type keys; `\n` RETURN, `\c` SYS CONFIG, `\r` ALT-RESET, `\p` wait a second),
+  `-storage <dir>` with `-disk0 <file>` / `-disk1 <file>` (disk images),
   `-seconds <n>` (stop after n emulated seconds), `-screenshot <file>` (then
   write the picture as a PPM).
 - The PC window : the frame buffer is 640 x 400 (the Mindset's picture), scaled
@@ -283,7 +315,7 @@ python3 source/scripts/tracecompare.py compare mame.txt ours.txt
 All in `plan.md`'s Decisions; in short : sound is emulated by function (a
 synthesiser, not the sound 8042's ROM); the supervisory and keyboard processors
 run their real ROMs, replacing them together is stage 14; the full machine
-(256K, two floppies, stereo module); IMD disks converted by a script; the IBM
+(256K, two floppies, stereo module); IMD disks read directly; the IBM
 trap kept as stage 8.
 
 ## Things to know

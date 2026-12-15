@@ -42,6 +42,8 @@ extern const uint8_t biosRom[],supervisorRom[],keyboardRom[];                   
 extern const uint32_t biosRom_size,supervisorRom_size,keyboardRom_size;             // Makefile (bin2c.py).
 
 #define FRAME_US        (1000000 / MCH_FRAMES_PER_SECOND)                           // A frame, in microseconds
+#define DSK_DRIVES_OPTION (2)                                                       // -disk0, -disk1
+#define BOARD_DISK      "mindset/disk0.imd"                                         // The board's drive 0, on the SD card.
 #define REPORT_FRAMES   (MCH_FRAMES_PER_SECOND * 5)                                 // Logged every five seconds
 
 /**
@@ -87,6 +89,27 @@ static void _TraceMAME(int count) {
     }
 }
 
+/**
+ * @brief      The disks : -disk0 and -disk1 (files in the storage directory, -storage) on
+ *             the PC ; on the board, BOARD_DISK on the SD card, if it is there.
+ */
+static void _InsertDisks(void) {
+    if (!STGIsAvailable()) {
+        LOG("No storage : no disks");
+        return;
+    }
+    #ifdef RUNTIME
+    for (int d = 0;d < DSK_DRIVES_OPTION;d++) {
+        char option[8];
+        snprintf(option,sizeof(option),"-disk%d",d);
+        const char *name = _Option(option);
+        if (name != NULL) DSKInsert(d,name);
+    }
+    #else
+    DSKInsert(0,BOARD_DISK);
+    #endif
+}
+
 #ifdef RUNTIME
 /**
  * @brief      -screenshot : save the display's frame buffer as a PPM file (binary, RGB).
@@ -120,7 +143,8 @@ static void _Screenshot(const char *file) {
 int MAINPROGRAM(void) {
     DSPInitialise();                                                                // The HDMI display (or window), all black.
     HIDInitialise();                                                                // The USB keyboard, mouse and gamepads.
-    LOG("Mindset emulator : stage 6, the GCP (%s)",COMPlatformName());
+    STGInitialise();                                                                // The storage : the SD card (or a directory).
+    LOG("Mindset emulator : stage 7, floppy disks (%s)",COMPlatformName());
 
     #ifdef RUNTIME
     const char *listing = _Option("-listing");                                      // -listing : the disassemblies, and stop.
@@ -139,6 +163,7 @@ int MAINPROGRAM(void) {
     const char *replay = _Option("-replay");
     if (replay != NULL) MCHSetReplay(replay);
     MCHReset();                                                                     // CS:IP = FFFF:0000
+    _InsertDisks();
     const char *type = _Option("-type");
     if (type != NULL) {
         const char *delay = _Option("-typedelay");
@@ -181,5 +206,6 @@ int MAINPROGRAM(void) {
         }
         COMUpdate();                                                                // Keep USB (and the window) going.
     }
+    DSKFlush();                                                                     // Disks written : saved.
     return 0;
 }

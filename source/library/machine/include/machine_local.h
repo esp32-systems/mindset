@@ -36,7 +36,8 @@ void SUPUpdateKeys(void);                                                       
 uint8_t SUPHostRead(uint16_t port);                                                 // The 80186 at 8280-8283.
 void SUPHostWrite(uint16_t port,uint8_t data);
 bool SUPModuleIDMode(void);                                                         // The bays show their IDs.
-void SUPTypeKey(uint8_t key,bool shift);                                            // Hold a key down (0 none).
+void SUPTypeKey(uint8_t key,uint8_t modifier);                                      // Hold a key down (0 none), with a
+                                                                                    // modifier key (SHIFT, ALT ; 0 none).
 void SUPSetGCPInterrupt(bool on);                                                   // The GCP's, on INT3 and P1 bit 7.
 
 //
@@ -50,6 +51,29 @@ void MCHPoke(uint32_t address,uint8_t data);                                    
 void GCPReset(void);
 void GCPWrite(uint16_t port,uint8_t data);                                          // 8300 : start, 8340 : clear the interrupt.
 uint8_t GCPRead(uint16_t port);                                                     // (Reads nothing : FF.)
+
+//
+//      The floppy controller (fdc.c) and the disks (disk.c).
+//
+void FDCReset(void);
+void FDCEndOfLine(void);                                                            // Seeks, commands waiting.
+uint8_t FDCRead(uint16_t port);                                                     // 8050-8063.
+void FDCWrite(uint16_t port,uint8_t data);
+bool FDCInterrupt(void);                                                            // Its latch (INT0 ; the 8042's T1).
+
+#define DSK_DRIVES  (2)
+
+typedef struct _DskSector {                                                         // A sector : its ID and data.
+    uint8_t c,h,r,n;
+    uint16_t size;                                                                  // 128 << n
+    uint8_t *data;
+} DSKSECTOR;
+
+DSKSECTOR *DSKTrack(int drive,int cylinder,int side,int *count);                    // A track's sectors, in order.
+bool DSKPresent(int drive);
+bool DSKDoubleSided(int drive);
+void DSKWritten(int drive);                                                         // A sector was written : save soon.
+void DSKFormat(int drive,int cylinder,int side,const uint8_t *ids,int count,uint8_t fill);
 
 //
 //      The display processor (video.c).

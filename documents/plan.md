@@ -37,8 +37,8 @@ Hardware facts are in `hardware.md`.
   and the scripts (`control.py`, `bin2c.py`).
 - **Write new**: the 80186 core, an MCS-48 (8042/8749) core, the Mindset
   machine (memory, I/O, interrupts), the display processor, the GCP, the 8272
-  floppy controller, the custom sound processor (as a synthesiser), and an IMD
-  to IMG converter.
+  floppy controller (reading ImageDisk files itself), and the custom sound
+  processor (as a synthesiser).
 - **Run two microcontrollers' real ROMs** (supervisory 8042, keyboard 8749)
   on an MCS-48 core, rather than imitating them. Their protocols with the 80186
   are not documented; their ROMs are 2K each and the core is small. Later
@@ -89,7 +89,7 @@ source/
   library/fdc8272/         floppy controller and drives
   library/(c65 modules)    common, display, usb, keyboard, hid, sound, storage, control
   runtime/                 SDL3 runtime (from the c65-emulator)
-  scripts/                 imdtoimg.py, control.py, bin2c.py
+  scripts/                 control.py, bin2c.py, guide_convert.py
 documents/                 spec.md, hardware.md, plan.md, and later the same
                            set the c65-emulator has (install, gettingstarted, limits)
 downloads/                 manuals, ROMs, disks, MAME's driver (reference only)
@@ -200,14 +200,15 @@ Each stage ends with something that can be seen working.
 
 ### 7. Floppy disks and DOS
 
-- `imdtoimg.py`: ImageDisk to plain 360K images, checking the sector layout.
+- ImageDisk files read directly (`disk.c`), each track's sectors with their own
+  IDs; plain images by their size; disks written back after writes.
 - The 8272 at command level (specify, recalibrate, seek, sense, read and write
   data, read ID, format), FDC control at 8050, the DMA count, the interrupt (INT0
-  and the supervisory 8042's T1), with the 80186's DMA channel 0 moving the data.
+  and the supervisory 8042's T1), with the 80186's DMA channel 1 moving the data.
 - Two drives; images on the SD card (board) or in a directory (PC); the
   c65-emulator's disk menu to change them.
-- Done when: MS-DOS 2.11 boots from `05DOS` / `MS211`, DIR works, and a file can
-  be written and read back.
+- Done when: MS-DOS boots from `05dos` / `ms211`, DIR works, and a file can be
+  written and read back.
 
 ### 8. The IBM trap
 
@@ -332,8 +333,9 @@ line between them is no longer needed, and the only interface left is the
   disassembler and a trace of each are needed from the start.
 - **The IBM trap.** Only matters for IBM software, but its buffer layout is not
   documented.
-- **The floppy images.** IMD files may have odd sectors or copy protection;
-  convert and check them all early.
+- **The floppy images.** IMD files may have odd sectors or copy protection
+  (Vyper's first track has a sector 12): they are read as they are, with each
+  track's own sector IDs.
 
 ## Decisions
 
@@ -347,8 +349,10 @@ line between them is no longer needed, and the only interface left is the
 - **The machine**: the system unit with the expansion unit: 256K of RAM, two
   floppy drives and the stereo sound module, chosen from the command line as the
   c65-emulator's options are.
-- **Disk images**: the IMD files are converted once by `imdtoimg.py`; the
-  emulator reads plain 360K images only.
+- **Disk images**: the emulator reads ImageDisk (`.imd`) files directly, keeping
+  each track's sector IDs (so copy protected layouts work), and plain 160K-360K
+  images by their size; written disks are saved in the form they were read
+  (changed). `imdtoimg.py` is not needed.
 - **The IBM trap**: kept, as stage 8, after DOS.
 - **No demos and no test programs** to begin with (see Rules).
 - **Sound by function**: the sound 8042 is a synthesiser, not a running ROM.

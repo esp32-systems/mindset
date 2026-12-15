@@ -7,5 +7,7 @@
                    scripts/tracecompare.py, so the two can be compared further
   -listing <dir>   write disassemblies of the four ROMs (the BIOS, the supervisory,
                    keyboard and sound processors') to that directory, and stop
-  -type <text>     type that on the keyboard (\n is RETURN, \c SYS CONFIG), after -typedelay seconds
+  -type <text>     type that on the keyboard (\n is RETURN, \c SYS CONFIG, \r ALT-RESET, \p a second's pause), after -typedelay seconds
                    of machine time (default 60)
+  -disk0 <file>    put a disk image (.imd, or a plain .img) from the -storage directory in drive 0
+  -disk1 <file>    the same for drive 1

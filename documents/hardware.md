@@ -83,9 +83,9 @@ byte only (the 8042s and modules sit on even addresses) *(MAME)*.
 | 0000-7FFF | **IBM trap.** Any read or write here is caught: its address (and the data, for a write) goes into a small buffer, INT0 is raised and DMA channel 1 is requested. The BIOS reads the buffer and emulates the IBM device (CGA registers, the 8253, the 8259 and so on) in software *(MAME)*. |
 | 8040 | Trap buffer, read by DMA channel 1 *(MAME)* |
 | 8048 | Read: clear the trap interrupt *(MAME)* |
-| 8050 | FDC control: bit 0 drive select, bit 1 motor on (low active), bit 2 FDC reset *(MAME)* |
-| 8054 | FDC DMA data (read and write), for 80186 DMA channel 0. A count runs down and gives the 8272 its terminal count *(MAME)* |
-| 8058 | FDC DMA count (16 bit) *(MAME)* |
+| 8050 | FDC control: bit 0 drive select, bit 1 motor on (high : MAME drives the drive's active low motor line with its inverse), bit 2 FDC reset (the BIOS sets it, then clears it) *(MAME)* |
+| 8054 | FDC DMA data (read and write), for 80186 DMA channel 1. Each access runs the 8058 count down; at 0 it gives the 8272 its terminal count *(MAME)* |
+| 8058 | FDC DMA count (16 bit): the BIOS writes the bytes to move less one (F800:0DC7) *(MAME)* |
 | 805C | Read: clear the FDC interrupt *(MAME)* |
 | 8060 | 8272 main status register |
 | 8062 | 8272 data register |
@@ -108,8 +108,8 @@ The 80186's own interrupt controller, in master mode *(MAME)*:
 | INT2 | Display interrupt: at a programmable screen position (MAME fixes it at line 398) |
 | | Until the display is written (stage 5) the emulator raises INT1 for lines 242-261 of each 262 line field and INT2 for line 199. |
 | INT3 | Supervisory 8042 (its P2 bit 7, low active) |
-| DRQ0 | FDC DMA |
-| DRQ1 | IBM trap buffer |
+| DRQ0 | Not used (DMA channel 0 is the memory refresh) |
+| DRQ1 | FDC DMA (the BIOS sets channel 1, FFD0-FFDA, from port 8054 to memory or back : F800:0D4C-0DCE), and the IBM trap buffer *(MAME)* |
 
 The BIOS uses software interrupts 10H-1FH for the IBM-compatible functions and
 EEH and EFH for the Mindset's own (display, GCP, sound, clock, cartridges,
@@ -277,6 +277,13 @@ What the BIOS shows about the parts MAME leaves out:
 - **The supervisory 8042's host commands** (its code at 27E-2AF): with F1 set
   (a command), 00 returns P1, 01 P2, 02 T1 (the FDC interrupt), 80-FF read its
   RAM (at the command + 20h); others set P1 / P2 bits.
+- **The 8042 has 128 bytes of RAM**, and addresses wrap at 7F: the key the
+  keyboard sent is kept at RAM 2C, and the BIOS's key handler (F800:0645) reads
+  it with host command 8C (8C + 20h = AC, which is 2C). With 256 bytes (the
+  later UPI-42AH) every key reads as 00.
+- **ALT-RESET** (RESET is scan code 87) resets the system, as ALT-CTRL-DEL does
+  on a PC. It is the way out of the SYS CONFIG screen, which the BIOS shows at
+  every start while the clock says "Power Fail".
 - The BIOS's self-test (F800:6150-647A) checks every logic operation against a
   cleared and a set destination, the write mask, transparency and single pixel
   positions, and sets bit 0800 of 0040:001E (shown as "Graphics Co-processor
@@ -380,11 +387,22 @@ appendices F and G) says the CSP does.
 
 ## Disks
 
-- The software on bitsavers is in ImageDisk (`.IMD`) files
-  (`downloads/disks`): boot, utilities, DOS 2.11, BASIC, Lumena, CAD Draft,
-  Designer, 4-Point Graphics, PC Paintbrush, an animation and a diagnostics disk.
-- They are 360K IBM PC format and will be converted to plain 368640 byte sector
-  images.
+- The software on bitsavers is in ImageDisk (`.imd`) files
+  (`downloads/disks`, names in lower case): boot, utilities, DOS, BASIC, Lumena,
+  CAD Draft, Designer, 4-Point Graphics, PC Paintbrush, an animation and a
+  diagnostics disk; `ms211.imd` is MS-DOS 2.11 (1985).
+- Most are 360K IBM PC format (40 cylinders, 2 sides, 9 sectors of 512 bytes).
+  `05dos.imd` is MS-DOS 2.00 (VER says so). Vyper (`downloads/vyper`) is single
+  sided, 36 cylinders, and its first track has ten sectors, numbered 1-9 and 12
+  (copy protection, it seems).
+- The emulator reads the IMD files as they are (`disk.c`): each track a list of
+  sectors with the IDs (C, H, R, N) they were written with.
+- **The BIOS's disk start up** (F800:0B7E): it sets 8050 bit 2 (reset) and clears
+  it, reads 805C, sets INT0 level triggered (FF38 = 13), then waits for the
+  8272's interrupt and senses it, expecting ST0 C0 ("ready changed", drive 0),
+  then gives a specify and recalibrates.
+- **The BIOS's transfers** (F800:0D4C-0DCE): DMA channel 1 between port 8054 and
+  memory, its count (FFD8) the bytes, and 8058 the bytes less one.
 - MAME's software list is `/usr/share/games/mame/hash/mindset_flop.xml`.
 
 ## Unknowns
@@ -409,9 +427,6 @@ disassembly and the Developer's Guide should answer most of them.
   status word (BFD74) : the GCP's "done", stage 6.
 - **Port 804C**: the BIOS reads a word from it at the start of its disk routine
   (F800:0B24) and throws it away : perhaps a strobe. It is not in MAME's map.
-- **Which DMA request the floppy uses**: the table above gives DRQ0, but MAME
-  puts both the FDC and the trap on DRQ1. The BIOS's DMA set up (stages 7, 8)
-  will settle it.
 - **The 80186's timer inputs** (TMR IN0, IN1): what they are wired to. The
   emulator takes them as held high, so the timers count; the BIOS's start up
   (which runs timer 0 off timer 2, F800:00A0-00E3, to time the CPU) agrees with

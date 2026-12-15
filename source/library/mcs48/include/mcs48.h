@@ -46,7 +46,7 @@
 //
 //      UPI-41 (8042) : in their place, the data bus buffer to the host (IN A,DBB, OUT
 //      DBB,A, MOV STS,A, JNIBF, JOBF), EN FLAGS, EN DMA ; the "input buffer full"
-//      interrupt in place of INT. 256 bytes of RAM.
+//      interrupt in place of INT. 128 bytes of RAM (the 8042 ; the later UPI-42AH has 256).
 //
 #define MCS48_8048      (0)                                                         // An 8048 / 8049 / 8749
 #define MCS48_UPI41     (1)                                                         // An 8041 / 8042 / 8742

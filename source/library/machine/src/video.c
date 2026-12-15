@@ -50,8 +50,8 @@
 //
 //      On the display : the picture fills the frame buffer's width (640 pixels once on the
 //      PC, twice on the board's 1280 ; 320 pixels twice as wide). A 200 line picture line
-//      is 2 rows on the PC (400) and 3 on the board (600, with 60 rows of border above and
-//      below) ; in the 400 line modes each line is half that (on the board, 2 and 1 rows
+//      is 2 rows on the PC (400) and 3 on the board (600, with 60 rows above and below,
+//      left black : not the Mindset's border colour) ; in the 400 line modes each line is half that (on the board, 2 and 1 rows
 //      alternately).
 //
 // *******************************************************************************************
@@ -87,12 +87,11 @@ static uint16_t interruptAddress;                                               
 static int interruptLine;                                                           // and its picture line (-1 none).
 static uint8_t paletteIndex;                                                        // Register 1 : the border, and where
                                                                                     // register 4 writes the palette.
-static uint8_t borderIndex;                                                         // The border's entry
+static uint8_t borderIndex;                                                         // The border's entry (not drawn)
 static uint16_t paletteRaw[16];                                                     // As written (9 bits and genlock),
 static uint8_t paletteBytes[16][3];                                                 // and as the frame buffer's bytes.
 static int field;                                                                   // 0 even, 1 odd (interlaced modes)
-static int borderDrawn = -1;                                                        // The border colour last drawn (-1 :
-                                                                                    // draw it)
+static int borderDrawn = -1;                                                        // The black rows drawn (0), or not (-1)
 #define SHADOW_LINES        (400)                                                   // Video RAM lines (400 interlaced)
 #define SHADOW_BYTES        (160)                                                   // Bytes a line, at most
 static uint8_t *shadow;                                                             // Each line's bytes when last drawn,
@@ -145,7 +144,6 @@ static void _VIDSetPalette(int index,uint16_t data) {
     paletteBytes[index][0] = (uint8_t)(b * 255 / 7);                                // The frame buffer is blue, green, red.
     paletteBytes[index][1] = (uint8_t)(g * 255 / 7);
     paletteBytes[index][2] = (uint8_t)(r * 255 / 7);
-    if (index == borderIndex) borderDrawn = -1;
     stamp++;                                                                        // Every line, again.
 }
 
@@ -185,7 +183,6 @@ void VIDWrite(uint16_t port,uint16_t data) {
         case 0: screenPosition = data;break;                                        // Screen position
         case 1:                                                                     // Border, and the palette's index
             paletteIndex = borderIndex = (data >> 8) & 0x0F;
-            borderDrawn = -1;
             break;
         case 2: interruptPosition = data;_VIDInterruptPosition();break;             // Interrupt position
         case 4:                                                                     // A palette entry, then the next
@@ -203,14 +200,14 @@ void VIDWrite(uint16_t port,uint16_t data) {
 // *******************************************************************************************
 
 /**
- * @brief      Fill rows of the frame buffer with the border's colour.
+ * @brief      Fill rows of the frame buffer with black (the rows above and below the
+ *             picture on the board).
  */
 static void _VIDBorderRows(int y,int rows) {
     while (rows > 0) {
         int n = rows > 3 ? 3 : rows;                                                // (A row buffer holds 3.)
         uint8_t *row = DSPRowBuffer();
-        const uint8_t *c = paletteBytes[borderIndex];
-        for (int x = 0;x < DSP_WIDTH;x++) { row[x * 3] = c[0];row[x * 3 + 1] = c[1];row[x * 3 + 2] = c[2]; }
+        memset(row,0,DSP_WIDTH * 3);
         DSPRowOutput(row,0,DSP_STRIDE,y,n);
         y += n;rows -= n;
     }
@@ -321,14 +318,14 @@ void VIDEndOfLine(int line,int next) {
     #endif
     if (!drawing) { stamp++;borderDrawn = -1; }                                     // (Under the debugger : all again after.)
     if (drawing && line < PICTURE_LINES) _VIDDrawPictureLine(line);
-    if (line == PICTURE_LINES) {                                                    // The picture done : the border, if it
-        if (drawing && PICTURE_TOP > 0 && borderDrawn != borderIndex) {             // has changed. (No DSPFlush() : the rows
+    if (line == PICTURE_LINES) {                                                    // The picture done : the rows above and
+        if (drawing && PICTURE_TOP > 0 && borderDrawn != 0) {                       // below, black, once. (No DSPFlush() : the rows
                                                                                     // go by DMA, past the cache, and a
                                                                                     // flush of the whole frame buffer each
                                                                                     // frame costs more than the 80186.)
             _VIDBorderRows(0,PICTURE_TOP);
             _VIDBorderRows(PICTURE_TOP + PICTURE_HEIGHT,DSP_HEIGHT - PICTURE_TOP - PICTURE_HEIGHT);
-            borderDrawn = borderIndex;
+            borderDrawn = 0;
         }
     }
     if (next == 0) field ^= 1;                                                      // A new field.
