@@ -220,7 +220,7 @@ Each stage ends with something that can be seen working.
   writes 3D8 and reads 3DA for each line it scrolls. PC Paintbrush and 4-Point
   Graphics run too, but haven't been seen to write them.)
 
-### 9. Sound
+### 9. Sound (done)
 
 - First, work out the interface: disassemble and comment the sound 8042's ROM
   and the BIOS's INT EEH sound commands (24H-27H), and write down in
@@ -261,16 +261,24 @@ Each stage ends with something that can be seen working.
 - Set the clock from the host's at start : the PC's clock ; on the board, the
   ESP32's if it has been set (`control.py` gets a command to set it from the PC).
 - Keep the 8042's settings (TV or monitor, beeper, load priority, screen position)
-  in a file on the storage, so that they last, as the battery made them.
+  in a config file on the storage, so that they last, as the battery made them.
+- Holding SHIFT down at power up ignores the config file, and starts with the
+  default settings (so a bad setting can't leave the display unusable). The file
+  is left as it is, until settings are next saved. On the board the USB keyboard
+  has to be found before the machine starts, so wait for it briefly.
 - Done when: "Power Fail" doesn't show, the machine boots a disk without ALT-RESET,
-  DOS's DATE and TIME are right, and the settings last over a restart.
+  DOS's DATE and TIME are right, the settings last over a restart, and SHIFT at
+  power up starts without them.
 
 ### 12. The board
 
 - Run it on the ESP32-P4-PC: speed, frame pacing, sound, USB, SD card.
 - Measure, and tune the 80186 core (decode tables, keeping hot state in
   registers, IRAM placement) until it keeps up.
-- Done when: DOS and Lumena run at full speed on the board.
+- Vyper's busy scenes are the hardest seen so far : they run at 68-78% of full speed,
+  and the sound breaks up there. The sound itself is only 2-3% of the time, so find
+  what is (the GCP, the display or the 80186 : not yet measured).
+- Done when: DOS, Lumena and Vyper run at full speed on the board.
 
 ### 13. Cross development and documents
 

@@ -15,13 +15,13 @@
 //          -fast            Flat out, not in real time
 //          -seconds <n>     Stop after n seconds of machine time
 //          -screenshot <f>  Then save the display as a PPM file
+//          -wav <file>      Record the sound
 //          -trace <count>   The first instructions, in MAME's trace layout, to compare,
 //                           then stop
 //          -replay <file>   MAME's IN values, for that comparison
 //          -listing <dir>   Disassemblies of the ROMs, and stop
 //          -type <text>     Type on the keyboard (\n is RETURN), after -typedelay
-//                           seconds of machine time (60 : the BIOS waits on the sound
-//                           processor until then)
+//                           seconds of machine time (60 if it isn't given)
 //
 //      Every five seconds it logs how busy it is (the share of real time spent running the
 //      machine), where the 80186 is, and the I/O done (MCHLogIOSummary) : what the BIOS is
@@ -39,7 +39,8 @@
 #include "cpu_debugger.h"
 #endif
 
-extern const uint8_t biosRom[],supervisorRom[],keyboardRom[];                       // Made from documents/roms by the
+extern const uint8_t biosRom[],supervisorRom[],keyboardRom[],soundRom[];
+                                                                                                      // Made from documents/roms by the
 extern const uint32_t biosRom_size,supervisorRom_size,keyboardRom_size;             // Makefile (bin2c.py).
 
 #define FRAME_US        (1000000 / MCH_FRAMES_PER_SECOND)                           // A frame, in microseconds
@@ -145,7 +146,7 @@ int MAINPROGRAM(void) {
     DSPInitialise();                                                                // The HDMI display (or window), all black.
     HIDInitialise();                                                                // The USB keyboard, mouse and gamepads.
     STGInitialise();                                                                // The storage : the SD card (or a directory).
-    LOG("Mindset emulator : stage 7, floppy disks (%s)",COMPlatformName());
+    LOG("Mindset emulator : stage 9, sound (%s)",COMPlatformName());
 
     #ifdef RUNTIME
     const char *listing = _Option("-listing");                                      // -listing : the disassemblies, and stop.
@@ -158,9 +159,12 @@ int MAINPROGRAM(void) {
     MCHROMS roms = {
         .bios = biosRom,.biosSize = biosRom_size,
         .supervisor = supervisorRom,.supervisorSize = supervisorRom_size,
-        .keyboard = keyboardRom,.keyboardSize = keyboardRom_size
+        .keyboard = keyboardRom,.keyboardSize = keyboardRom_size,
+        .sound = soundRom
     };
     MCHInitialise(&roms);
+    const char *wave = _Option("-wav");                                             // -wav : the sound, in a file too.
+    if (wave != NULL) MCHRecordSound(wave);
     const char *replay = _Option("-replay");
     if (replay != NULL) MCHSetReplay(replay);
     MCHReset();                                                                     // CS:IP = FFFF:0000

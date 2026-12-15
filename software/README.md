@@ -8,7 +8,6 @@ them as they are: `build/mindset -storage software -disk0 msdos-2.00.imd`.
 | --- | --- | --- |
 | `msdos-2.00.imd` | 05DOS | MS-DOS 2.00 for the Mindset, boots (AUTOEXEC runs DIR) |
 | `msdos-2.11.imd` | 14DOS | MS-DOS 2.11 (1985), boots |
-| `msdos-2.11-b.imd` | MS211 | The same disk as `msdos-2.11.imd` (the same sectors), dumped separately |
 | `utilities.imd` | 02UTIL | DOS utilities (Norton's NU, ERRMON, FORMAT, DISKCOPY ...) |
 | `diagnostics.imd` | 15DIAG | DIAG 1.1 : disk, keyboard, memory and I/O trap tests, boots |
 | `gw-basic.imd` | 03BASIC | GW-BASIC (BASIC, BASICA), with SATURN.BAS, its copy protection patched out (below) |

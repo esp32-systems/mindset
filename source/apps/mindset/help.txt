@@ -1,5 +1,6 @@
   -seconds <n>     stop after n seconds of machine time
   -screenshot <f>  with -seconds, save the display then, as a PPM file
+  -wav <file>      record the sound in a WAV file (16 bit stereo, 48kHz), right at any speed
   -fast            run flat out, not in real time
   -trace <count>   print the first <count> instructions run, with the registers, in the
                    layout of MAME's debugger trace (to compare the two), then stop

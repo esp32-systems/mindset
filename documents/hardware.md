@@ -18,7 +18,7 @@ Where a fact comes only from MAME it is marked *(MAME)*.
 | Made | 1984, Mindset Corporation (ex-Atari engineers). |
 | CPU | Intel 80186 at 6MHz (12MHz crystal, divided by 2 inside the chip). |
 | Supervisory processor | Intel 8042 (ROM 253002-001, U17, 2K) at 7.16MHz (14.318MHz / 2) *(MAME)*. Keyboard, real time clock, LEDs, beeper, the SYS CONFIG screen, power control. |
-| Sound processor | A second 8042 (ROM 253006-001, U16, 2K) at 6MHz, driving an 8 bit DAC. The manuals call it the "custom sound processor" (CSP). The emulator copies what it does, not the 8042 itself (see Sound). |
+| Sound processor | A second 8042 (ROM 253006-001, U16, 2K) at 12MHz (deduced, see Sound), driving an 8 bit DAC. The manuals call it the "custom sound processor" (CSP). The emulator copies what it does, not the 8042 itself (see Sound). |
 | Keyboard processor | Intel 8749 (ROM kbd_v3.0, 2K) at 6MHz, in the keyboard. Scans the keys, the mouse and the joystick, and sends to the supervisory 8042 on one line. |
 | Display processor | Custom VLSI: reads video RAM, palette, modes, display interrupts. |
 | Graphics coprocessor (GCP) | Custom VLSI blitter working on video RAM. |
@@ -91,7 +91,7 @@ byte only (the 8042s and modules sit on even addresses) *(MAME)*.
 | 8062 | 8272 data register |
 | 8080-81FF | Six module bays, 64 bytes each, at 8080, 80C0, 8100, 8140, 8180, 81C0. While the supervisory 8042's P2 bit 6 is low, each bay returns its module's **ID byte** instead: 13 stereo sound, 3F/5F serial, 70 parallel printer, 73 RS-232 (bit 7 is its interrupt) *(MAME)* |
 | 8280-8283 | Supervisory 8042 (UPI-41 data and status/command) |
-| 82A0-82A3 | Sound 8042 |
+| 82A0-82A3 | Sound 8042 (82A0 data, 82A2 address and status : see Sound) |
 | 8300 | GCP: start (any write) |
 | 8320 | Display: data register (which one is chosen by 8322) |
 | 8322 | Display: control register |
@@ -296,8 +296,8 @@ What the BIOS shows about the parts MAME leaves out:
 ## Sound
 
 The custom sound processor (CSP) is an 8042 running ROM 253006-001. The
-emulator does not run that ROM: it does what the Developer's Guide (section 5,
-appendices F and G) says the CSP does.
+emulator does not run that ROM: it does what the ROM's program does, worked out
+from its listing and the Developer's Guide (section 5, appendices F and G).
 
 ### The hardware
 
@@ -355,13 +355,56 @@ appendices F and G) says the CSP does.
 - **See-through**: SOUND DATA takes about 22 microseconds a byte; faster
   programs write the input register directly.
 
-### Not yet known
+### The interface (82A0-82A3)
 
-- The bytes sent to 82A0-82A3: how a mode, a register number and value, and
-  see-through data are told apart, and what the status register shows. To be
-  read from the BIOS's INT EEH handler and the sound ROM.
-- How the voices are mixed (especially the six in mode 3), and the CSP's
-  internal sample rate.
+Read from the sound ROM (its input interrupt, 2D3) and the BIOS (F800:1597, 1600).
+
+- A byte written to **82A2** (command) is an address in the 8042's 128 bytes of
+  RAM. A byte to **82A0** (data) is stored there. That is all : the registers, and
+  the mode, are variables of the ROM's program. Nothing is ever sent back.
+- Reading 82A2 gives the UPI-41's status : bit 1 is set until the byte is taken (9
+  of the 8042's cycles, 11 microseconds), bit 3 is set if it was a command. The BIOS
+  waits for bit 1 to clear before each byte, up to 0.8 seconds if it never does.
+- In see-through mode the DAC is given the last byte written to **82A2**.
+
+| RAM | What |
+| --- | --- |
+| 00,01 / 02,03 | Voice 1 / 2 frequency, low and high |
+| 04,05 / 06,07 | Voice 1 / 2 phase |
+| 1B | The tick, 31 down to 0 |
+| 1C-1F | Volumes, voices 1-4 (mode 3 : 1C for all) |
+| 20-23, 24-27, 28-2B, 2C-2F | Voices 3, 4, 5, 6 : frequency low, phase low, frequency high, phase high |
+| 30,31 ... 36,37 | Voices 1-4 : attack and decay ; or AM's speed and phase |
+| 38,39 / 3A,3B | Voice 1 / 2 : FM's speed and phase ; or the ramp, low and high |
+| 40,41 / 42,43 | Mode 2, voice 1 / 2 : noise mask, sine table mask |
+| 50 | The mode wanted : bit 0 mode 1, bit 1 mode 2, bit 2 mode 3, bit 3 mode 4 |
+| 51, 52 | Modulation control registers 1 and 2 |
+| 53 | Attack (even bits) and decay (odd bits) now happening, voices 1-4 |
+| 70-72 | The noise generator |
+
+### How it makes the sound
+
+- The program is a loop that steps each voice once and gives each a turn at the DAC.
+  So the voices are mixed by taking turns, and the output is their average, weighted
+  by how long each is there.
+- The loop is 81 of the 8042's cycles in mode 1, 98 in mode 2 and 80 in mode 3. The
+  guide's pitches (10,000 and 8,163 loops a second) make a cycle 1.25 microseconds,
+  so its clock is **12MHz** (deduced, not seen on a schematic).
+- The modulation is 32 jobs, one a loop, so each is done about every 3.2ms. A job that
+  has something to do makes its loop 7 to 13 cycles longer.
+- Attack stops one step before the volume would overflow. Decay takes off its value
+  and one more each time.
+- The noise's "random" numbers are the ROM's own code, page 200-2FF.
+- A new mode is looked for once in 32 loops in modes 1 and 2, and every loop in modes
+  3 and 4.
+
+### The stereo module
+
+The BIOS finds it by its ID (13) in any bay, then uses the bay's first port as data and
+the third as command. The emulator has one in the first bay (8080, 8082).
+
+Not known : which CSP is the left side. The emulator takes the main board's as left and
+the module's as right.
 
 ## The Supervisory 8042 and the Keyboard
 
@@ -427,7 +470,7 @@ with MAME for the ports.
 - The software on bitsavers is in ImageDisk (`.imd`) files
   (`software`, names in lower case): boot, utilities, DOS, BASIC, Lumena,
   CAD Draft, Designer, 4-Point Graphics, PC Paintbrush, an animation and a
-  diagnostics disk; `msdos-2.11.imd` and `msdos-2.11-b.imd` are MS-DOS 2.11 (1985 ; the same sectors, two dumps).
+  diagnostics disk; `msdos-2.11.imd` is MS-DOS 2.11 (1985).
 - Most are 360K IBM PC format (40 cylinders, 2 sides, 9 sectors of 512 bytes).
   `msdos-2.00.imd` is MS-DOS 2.00 (VER says so). Lumena, Designer,
   GW-BASIC and 4-Point Graphics are copy protected : they read cylinder 40, which
@@ -458,10 +501,8 @@ disassembly and the Developer's Guide should answer most of them.
 - **Cartridges**: no ROM cartridge has been dumped. NVRAM cartridges can be
   emulated as 8K of saved RAM.
 - **Power control** through the supervisory 8042.
-- **The sound processor's interface** (see Sound, Not yet known).
 - **Start up, as far as the emulator goes** (stage 4): the BIOS talks to the
-  supervisory 8042 at once, waits on the sound 8042 for about 40 seconds (it
-  isn't written yet), then waits for a key (INT 16h, F800:0607). With a key
+  supervisory 8042 at once, sets up the sound 8042, then waits for a key (INT 16h, F800:0607). With a key
   (`-type`), it starts the GCP and waits at F800:2AD0 for bit 9 of the GCP's
   status word (BFD74) : the GCP's "done", stage 6.
 - **Port 804C**: the BIOS reads a word from it at the start of its disk routine

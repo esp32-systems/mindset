@@ -377,6 +377,7 @@ void MCHRunFrame(void) {
     #else
     MCHRun(MCH_CYCLES_PER_FRAME);
     #endif
+    AUDEndOfFrame();                                                                // The frame's sound, to its queue.
 }
 
 uint32_t MCHFrameCount(void) { return frameCount; }
@@ -400,6 +401,8 @@ void MCHInitialise(const MCHROMS *roms) {
     if (ram == NULL || vram == NULL || rom == NULL || openBus == NULL || sink == NULL) ERROR("No memory for the Mindset");
     memset(ram,0,RAM_SIZE);memset(vram,0,VRAM_SIZE);
     memset(rom,0xFF,ROM_SIZE);
+    CSPSetROM(roms->sound);                                                         // (For its tables.)
+    AUDInitialise();
     memcpy(rom,roms->bios,roms->biosSize < ROM_SIZE ? roms->biosSize : ROM_SIZE);
     memset(openBus,0xFF,PAGE_SIZE);
     for (int p = 0;p < PAGE_COUNT;p++) { readPage[p] = openBus;writePage[p] = sink; }
@@ -426,6 +429,7 @@ void MCHReset(void) {
     GCPReset();
     FDCReset();
     TRPReset();
+    AUDReset();
 }
 
 // *******************************************************************************************

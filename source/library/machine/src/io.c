@@ -48,18 +48,6 @@ typedef struct _IODevice {
 } IODEVICE;
 
 //
-//      The sound 8042, until stage 9 : always ready and silent. Its status (82A2) reads 00,
-//      nothing waiting either way. (A stub's FF says its input is full, and the BIOS
-//      then waits 0.8 seconds, twice 65536 polls, for every sound command : F800:1597.)
-//
-static uint8_t _IOSoundRead(uint16_t port) {
-    return (port == 0x82A2) ? 0x00 : 0xFF;
-}
-static void _IOSoundWrite(uint16_t port,uint8_t data) {
-    (void)port;(void)data;
-}
-
-//
 //      The devices, in the order they are looked for : the last catches the rest.
 //
 static IODEVICE devices[] = {
@@ -74,9 +62,9 @@ static IODEVICE devices[] = {
     { 0x805C,0x805D,"FDC clear interrupt","7",FDCRead,FDCWrite },
     { 0x8060,0x8061,"8272 status","7",FDCRead,FDCWrite },
     { 0x8062,0x8063,"8272 data","7",FDCRead,FDCWrite },
-    { 0x8080,0x81FF,"module bays","10" },
+    { 0x8080,0x81FF,"module bays","9",AUDModuleRead,AUDModuleWrite },
     { 0x8280,0x8283,"supervisory 8042","4",SUPHostRead,SUPHostWrite },
-    { 0x82A0,0x82A3,"sound 8042","9",_IOSoundRead,_IOSoundWrite },
+    { 0x82A0,0x82A3,"sound 8042","9",AUDRead,AUDWrite },
     { 0x8300,0x8301,"GCP start","6",GCPRead,GCPWrite },
     { 0x8340,0x8341,"GCP clear interrupt","6",GCPRead,GCPWrite },
     { 0x8320,0x8321,"display data","5",NULL,NULL,VIDRead,VIDWrite },

@@ -70,6 +70,33 @@ uint16_t TRPPortRead(uint16_t port);
 void TRPPortWrite(uint16_t port,uint16_t data);
 
 //
+//      The sound : the synthesiser itself (csp.c), and the two of them (the main board's and
+//      the stereo module's) on the bus and playing (audio.c).
+//
+#define CSP_HZ      (800000)                                                        // Its cycles a second (12MHz / 15).
+
+typedef struct _CSP {
+    uint8_t ram[128];                                                               // The 8042's RAM : its registers.
+    uint8_t address;                                                                // Where the next data byte goes.
+    int mode;                                                                       // What it is doing (0 waiting, 1-4).
+    uint8_t p1,p2;                                                                  // The DAC : the wave, the volume.
+} CSP;
+
+void CSPSetROM(const uint8_t *rom);
+void CSPReset(CSP *c);
+void CSPWrite(CSP *c,bool command,uint8_t data);
+bool CSPIsIdle(CSP *c,int *level);
+int CSPStep(CSP *c,int *level);
+
+void AUDInitialise(void);
+void AUDReset(void);
+void AUDEndOfFrame(void);                                                           // Make the sound up to now.
+uint8_t AUDRead(uint16_t port);                                                     // 82A0-82A3.
+void AUDWrite(uint16_t port,uint8_t data);
+uint8_t AUDModuleRead(uint16_t port);                                               // 8080-81FF, the module bays.
+void AUDModuleWrite(uint16_t port,uint8_t data);
+
+//
 //      DRQ1 and INT0, each shared by the FDC and the trap (machine.c) : each asks for its
 //      own, and the 80186 sees either.
 //

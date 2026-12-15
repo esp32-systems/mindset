@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, during stage 7.
+Last updated: 15th December 2026, after stage 9.
 
 ## Done
 
@@ -19,6 +19,7 @@ Last updated: 15th December 2026, during stage 7.
 | 6 | The GCP : transfers, right to left, collision; the Developer's Guide as a clean PDF | `fb65e50`, `5dce0b2` |
 | 7 | Floppy disks : the 8272, IMD disks, MS-DOS boots and writes; the F12 disk menu; control.py | `3f4a092`, `5dce0b2` |
 | 8 | The IBM trap : ports 0000-7FFF caught for the BIOS; GW-BASIC and 4-Point Graphics patched | `f8b49b6` |
+| 9 | Sound : the sound processor by function, and the stereo module; `-wav` | (this) |
 
 ### Stage 1 in detail
 
@@ -277,6 +278,31 @@ Last updated: 15th December 2026, during stage 7.
   and waits, so only running the whole machine faster would help : easy on the PC
   (about 35 times), but the board is 73% busy, so at most 1.4 times there.
 
+### Stage 9 in detail
+
+- `source/library/machine/src/csp.c` : the synthesiser, one `CSP` each for the main board
+  and the stereo module. `audio.c` : their ports, and the sound made up to the moment
+  before each write, averaged to 48kHz and queued for the sound output.
+- **Compared with the real ROM**, run on the MCS-48 core outside the repo : 1.8 million
+  loops of modes 1 to 3 with random registers, every variable and every loop's length the
+  same, the output within 1 in 32640. Mode 4 was not compared, and no program that uses
+  it has been tried.
+- **The checks** : GW-BASIC's BEEP, SOUND and PLAY have the right pitches in a recording
+  (SOUND 440 measures 435Hz : the ROM's loop is 81 cycles, not 80), and the user heard
+  SOUND and PLAY on the board. Vyper, played on the board,
+  sounds right to the user. The BIOS finds the stereo module, and a different note on each CSP comes out on each side.
+- The demonstration disk (`pop-demo.imd`) sent nothing to the sound processor in 200
+  seconds, left alone.
+- Not compared by ear with MAME.
+- The queue doesn't run dry on the PC's sound device, nor on the board while the board
+  keeps up (78% busy at the BIOS's screen).
+- **Vyper's busy scenes are too slow on the board** : 5 seconds take 6.2 to 7.3, so the
+  sound has gaps. With no sound made they take 6.2 to 7.2, so the sound costs 2-3% and
+  isn't the cause. Left for stage 12.
+- A video of Vyper, https://www.youtube.com/watch?v=0Lw61udxsXU, is of MAME 0.213 (its
+  description says), so it shows how it looks and sounds there, not the real speed.
+- `-wav <file>` records the sound, with `-headless` too.
+
 ## Disassemblies
 
 `documents/disassembly` has straight disassemblies of the four ROMs (the BIOS, and
@@ -288,7 +314,7 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 9**, the sound. Every start shows
+**Stage 10**, the mouse, joystick and gamepads. Every start shows
 the SYS CONFIG screen ("Power Fail" : the clock isn't written) ; ALT-RESET
 (`\r` in `-type`) leaves it.
 
@@ -382,6 +408,6 @@ trap kept as stage 8.
 ## Open questions
 
 The hardware unknowns are listed at the end of `hardware.md` (display timing,
-the GCP's missing parts, the sound processor's byte protocol, the supervisory
+the GCP's missing parts, the supervisory
 8042's P1 and power control, the IBM trap's buffer, which stereo side is which).
 Most are to be answered from the BIOS and ROM disassemblies.

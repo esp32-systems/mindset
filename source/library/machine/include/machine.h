@@ -26,6 +26,7 @@ typedef struct _MachineROMs {
     const uint8_t *bios;uint32_t biosSize;                                          // The 80186's BIOS (32K, at F8000)
     const uint8_t *supervisor;uint32_t supervisorSize;                              // The supervisory 8042's (2K)
     const uint8_t *keyboard;uint32_t keyboardSize;                                  // The keyboard 8749's (2K)
+    const uint8_t *sound;                                                           // The sound 8042's (2K : its tables)
 } MCHROMS;
 
 #define MCH_CPU_HZ          (6000000)                                               // The 80186's clock
@@ -53,6 +54,7 @@ void DSKFlush(void);                                                            
 const char *DSKName(int drive);                                                     // The image in a drive ("" : none).
 void MCHTypeText(const char *text,int delaySeconds);                                // Type, after that much machine time.
 bool MCHIsTyping(void);                                                             // Still typing ?
+void MCHRecordSound(const char *file);                                              // All the sound in a WAV file (PC only).
 bool MENUUpdate(void);                                                              // The menu (F12) : true while open.
 bool MENUOwnsF12(void);                                                             // F12 is the menu's (not ALT-F12).
 void MCHLogIOSummary(void);                                                         // Log the I/O since the last call.
