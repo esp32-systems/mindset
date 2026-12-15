@@ -18,7 +18,7 @@ Last updated: 15th December 2026, during stage 7.
 | 5 | The display processor : registers, modes, palette, INT1 / INT2; `-seconds`, `-screenshot` | `dc332c7` |
 | 6 | The GCP : transfers, right to left, collision; the Developer's Guide as a clean PDF | `fb65e50`, `5dce0b2` |
 | 7 | Floppy disks : the 8272, IMD disks, MS-DOS boots and writes; the F12 disk menu; control.py | `3f4a092`, `5dce0b2` |
-| 8 | The IBM trap : ports 0000-7FFF caught for the BIOS; GW-BASIC and 4-Point Graphics patched | (this commit) |
+| 8 | The IBM trap : ports 0000-7FFF caught for the BIOS; GW-BASIC and 4-Point Graphics patched | `f8b49b6` |
 
 ### Stage 1 in detail
 
