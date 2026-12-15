@@ -221,11 +221,11 @@ Last updated: 15th December 2026, during stage 7.
   and a modifier is pressed a frame before its key.
 - The board : the rows above and below the picture are black (they were the
   Mindset's border colour).
-- **The check** : `-disk0 05dos.imd -type '\r…'` boots MS-DOS (`05dos.imd` is
+- **The check** : `-disk0 msdos-2.00.imd -type '\r…'` boots MS-DOS (`msdos-2.00.imd` is
   2.00), its AUTOEXEC's DIR shows the files, `ver > hello.txt` writes a file and
   `type hello.txt` reads it back, and it is still there after a restart from the
   saved image.
-- Left : `ms211.imd` (MS-DOS 2.11) boots and runs, but its 640 x 200 x 2 bit
+- Left : `msdos-2.11.imd` boots and runs, but its 640 x 200 x 2 bit
   screen shows as vertical strips (a display or GCP problem ; or it wants the IBM
   trap, stage 8). The disk menu (the c65-emulator's) to change disks.
 - **The board boots MS-DOS from its SD card** (`mindset/disk0.imd`, put there with
@@ -249,8 +249,8 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 7's rest** : the disk menu, `ms211.imd`'s screen.
-Then **stage 6's rest** (checks with `15diag.imd` and Lumena, `06lumen.imd`).
+**Stage 7's rest** : the disk menu, `msdos-2.11.imd`'s screen.
+Then **stage 6's rest** (checks with `diagnostics.imd` and Lumena, `lumena.imd`).
 Vyper (`software/vyper.imd`) needs 6, 7 and probably 9 and 10. Every start shows
 the SYS CONFIG screen ("Power Fail" : the clock isn't written) ; ALT-RESET
 (`\r` in `-type`) leaves it.

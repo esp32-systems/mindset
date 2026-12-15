@@ -208,7 +208,7 @@ Each stage ends with something that can be seen working.
   and the supervisory 8042's T1), with the 80186's DMA channel 1 moving the data.
 - Two drives; images on the SD card (board) or in a directory (PC); the
   c65-emulator's disk menu to change them.
-- Done when: MS-DOS boots from `05dos` / `ms211`, DIR works, and a file can be
+- Done when: MS-DOS boots from `msdos-2.00` / `msdos-2.11`, DIR works, and a file can be
   written and read back.
 
 ### 8. The IBM trap
@@ -318,7 +318,7 @@ line between them is no longer needed, and the only interface left is the
   the 640 x 400 picture one row a line, with 40 black rows above and below. Less
   to draw and no uneven 3-row scaling of the 400 line modes; check monitors and
   TVs take it.
-- Consider a hard drive : `16fmthd.imd` ("format hard disk") shows the Mindset
+- Consider a hard drive : `format-hard-disk.imd` shows the Mindset
   had one. Find its controller (ports, the BIOS's support, DOS's driver) from the
   disks and the documents, and emulate it with an image file on the storage.
 
