@@ -755,6 +755,11 @@ static void _CPUString(int kind,bool word,int first,int each) {
         }
         if (_cpuCycles <= 0 || (cpu86.lines & (CPU86_LINE_NMI | CPU86_LINE_STOP)) ||
                 ((cpu86.lines & CPU86_LINE_INTR) && _FLAG(CPU86_F_IF))) {
+            bool interrupted = (cpu86.lines & CPU86_LINE_NMI) || ((cpu86.lines & CPU86_LINE_INTR) && _FLAG(CPU86_F_IF));
+            if (!interrupted) {                                                     // Only the end of the time asked for : the
+                int prefixes = (uint16_t)(_IP - _cpuStartIP) - 1;                   // real one would go straight on, so what
+                _cpuCycles += prefixes * 2 + first - each;                          // starting it again will cost is given back.
+            }
             _IP = _cpuStartIP;                                                      // Not done : carry on from here later.
             return;
         }

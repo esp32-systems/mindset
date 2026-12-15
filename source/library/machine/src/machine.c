@@ -384,6 +384,7 @@ void MCHRunFrame(void) {
     #else
     MCHRun(MCH_CYCLES_PER_FRAME);
     #endif
+    VIDWake();                                                                      // Lines still to be drawn.
     AUDEndOfFrame();                                                                // The frame's sound, to its queue.
 }
 
@@ -403,7 +404,7 @@ int MCHScanline(void) { return scanline; }
  * @param[in]  roms  The ROMs
  */
 void MCHInitialise(const MCHROMS *roms) {
-    ram = malloc(RAM_SIZE);vram = malloc(VRAM_SIZE);rom = malloc(ROM_SIZE);
+    ram = malloc(RAM_SIZE);vram = COMFastMemory(VRAM_SIZE);rom = COMFastMemory(ROM_SIZE);
     openBus = malloc(PAGE_SIZE);sink = malloc(PAGE_SIZE);
     if (ram == NULL || vram == NULL || rom == NULL || openBus == NULL || sink == NULL) ERROR("No memory for the Mindset");
     memset(ram,0,RAM_SIZE);memset(vram,0,VRAM_SIZE);

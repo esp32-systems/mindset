@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 11.
+Last updated: 15th December 2026, after stage 12.
 
 ## Done
 
@@ -22,6 +22,7 @@ Last updated: 15th December 2026, after stage 11.
 | 9 | Sound : the sound processor by function, and the stereo module; `-wav` | `9b2d7cd` |
 | 10 | The mouse, joysticks and gamepads | `f1e2cba` |
 | 11 | The real time clock : the PC's time, or NTP on the board; the settings in `mindset.cfg` | `0a482b4` |
+| 12 | The board at full speed : the display drawn by the second core | this one |
 
 ### Stage 1 in detail
 
@@ -443,6 +444,50 @@ synthesiser, not the sound 8042's ROM); the supervisory and keyboard processors
 run their real ROMs, replacing them together is stage 16; the full machine
 (256K, two floppies, stereo module); IMD disks read directly; the IBM
 trap kept as stage 8.
+
+## Stage 12 in detail
+
+Vyper's busy scenes ran at 78-92% of full speed on the board. Now 300 frames take
+4.99-5.00s (5.00 is right), at up to 89% of core 0.
+
+- **The second core draws the display.** `COMStartWorker()` / `COMWakeWorker()` /
+  `COMFinishWorker()` (`library/common`) run one function on core 1, below the USB
+  and sound tasks there. The PC has no worker and does the work in line.
+  `video.c` compares each line on core 0, and puts a changed one (its bytes and
+  the palette as they are then) in a queue of 128. `DSPGetFrameBuffer()` waits for
+  the worker, so the menu, the debugger and `shot` are safe.
+- The worker draws about 120 lines a frame. When more than that change the queue
+  fills, and the rest of the picture waits for the next frame, which starts from
+  there. So a whole new picture can take two frames to show, but the Mindset
+  doesn't slow down.
+- **Video RAM and the BIOS are in internal RAM** (`COMFastMemory()`); the 256K of
+  RAM is too big, and stays in the PSRAM. About 45K of internal RAM is left.
+- **Fewer stops for the timers.** The BIOS has timer 2 end about 1000 times a
+  frame to drive timer 0, and the 80186 was stopped at each. Now
+  `P186CyclesToEvent()` works out when timer 0 itself will end. Writing a timer
+  or DMA control register ends the slice, so that it is worked out again.
+- **Two timing faults put right** on the way : the time to the next event was
+  reckoned from the last sync, not from now, so an event could be late; and a REP
+  instruction was charged its set up time again each time a slice ended in it. The
+  pictures and sound of five disks are now the same, to the sample, whichever way
+  the timers are stopped for (so stopping less often changes nothing).
+
+Time in each part, in us a frame (16,667 is real time), in Vyper's busy scenes :
+
+| | Before | After |
+| --- | --- | --- |
+| 80186 | 6322-6860 | 6741-6943 |
+| The two MCS-48s | 2887-2927 | 2972-3003 |
+| Display, core 0 | 4445-7309 | 370-382 |
+| Display, core 1 | - | 3376-5786 |
+| GCP | 733-1038 | 881-992 |
+| Sound | 420-454 | 426-434 |
+
+The loop around them, and the timing itself, are the rest. If more is ever needed,
+the two MCS-48s are next (stage 16).
+
+Other loads on the board : DOS 62-75%, Lumena 69-77%, all at full speed. Lumena
+and Vyper were also checked by the user.
 
 ## Things to know
 

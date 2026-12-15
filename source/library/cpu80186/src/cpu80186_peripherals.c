@@ -473,34 +473,40 @@ void P186Sync(uint64_t now) {
 /**
  * @brief      CPU cycles until a timer next does something the CPU must see on time : an
  *             interrupt, or a DMA request (timer 2, or timer 2 driving a timer that
- *             interrupts). Call after P186Sync(now).
+ *             interrupts). A timer that counts timer 2's ends is worked out to its own end,
+ *             not stopped for at each of timer 2's : the Mindset's BIOS has timer 2 end
+ *             about 1000 times a frame, and each stop costs the board about 2us.
  *
- * @param[in]  now   The CPU's cycles (unused : the timers are synced to it)
+ * @param[in]  now   The CPU's cycles (the timers are as they were at the last P186Sync())
  *
  * @return     Cycles ; 0xFFFFFFFF if no timer will.
  */
 uint32_t P186CyclesToEvent(uint64_t now) {
-    (void)now;
-    uint32_t best = 0xFFFFFFFF;
-    bool timer2Needed = false;
+    uint64_t best = 0xFFFFFFFF;
     for (int t = 0;t < 3;t++) {
         if (!_P186TimerCounting(t)) continue;
         uint16_t c = p186.timer[t].control;
         if (t < 2 && (c & TMR_P)) {                                                 // Counting timer 2's ends : its time.
-            if (c & TMR_INT) timer2Needed = true;
+            if ((c & TMR_INT) && _P186TimerCounting(2)) {
+                uint64_t ticks = (uint64_t)_P186TimerToGo(2) + (uint64_t)(_P186TimerToGo(t) - 1) * _P186TimerMax(2);
+                uint64_t cycles = (ticks - 1) * TIMER_CLOCK + (TIMER_CLOCK - p186.residue);
+                if (cycles < best) best = cycles;
+            }
             continue;
         }
         bool needed = (c & TMR_INT) != 0;
         if (t == 2) {
-            needed = needed || timer2Needed ||
+            needed = needed ||
                      ((p186.dma[0].control & (DMA_ST | DMA_TDRQ)) == (DMA_ST | DMA_TDRQ)) ||
                      ((p186.dma[1].control & (DMA_ST | DMA_TDRQ)) == (DMA_ST | DMA_TDRQ));
         }
         if (!needed) continue;
         uint64_t cycles = (uint64_t)(_P186TimerToGo(t) - 1) * TIMER_CLOCK + (TIMER_CLOCK - p186.residue);
-        if (cycles < best) best = (uint32_t)cycles;
+        if (cycles < best) best = cycles;
     }
-    return best;
+    if (best == 0xFFFFFFFF) return 0xFFFFFFFF;
+    uint64_t since = (now > p186.lastSync) ? now - p186.lastSync : 0;               // Some of that may have gone already.
+    return (best > since) ? (uint32_t)(best - since) : 0;
 }
 
 // *******************************************************************************************
@@ -595,6 +601,9 @@ uint16_t P186Read(uint16_t offset,uint64_t now) {
 void P186Write(uint16_t offset,uint16_t data,uint64_t now) {
     P186Sync(now);
     offset &= 0xFE;
+    if ((offset >= 0x50 && offset <= 0x66) || offset == 0xCA || offset == 0xDA) {   // A timer, or a DMA channel's control :
+        CPU86StopExecution();                                                       // the machine works out again how long
+    }                                                                               // the CPU can run for.
     switch (offset) {
         case 0x22: _P186EndOfInterrupt(data);break;
         case 0x28:                                                                  // Mask : each source's MSK.

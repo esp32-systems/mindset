@@ -49,6 +49,18 @@ APIX uint32_t COMGetFreeSystemMemory(void);
 APIX void COMWait(uint32_t ms);
 
 bool COMAppRunning(void);
+
+//
+//      The worker : one function, run on the board's second core, so that the emulator (core 0)
+//      needn't wait for it. On the PC there is none, and the caller does the work itself.
+//
+bool COMStartWorker(void (*work)(void));                                            // Once ; false if there is none.
+void COMWakeWorker(void);                                                           // Run it (it does all there is to do).
+void COMFinishWorker(void);                                                         // Wait until it has done what it was
+                                                                                    // woken for.
+void *COMFastMemory(uint32_t size);                                                 // As malloc(), but in the board's internal
+                                                                                    // RAM if there is room (not the PSRAM).
+
 void COMAddUpdateFunction(COMUPDATEFUNCTION updateFunc);
 void COMUpdate(void);
 APIX char *COMPlatformName(void);

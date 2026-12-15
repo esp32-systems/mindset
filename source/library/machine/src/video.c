@@ -51,6 +51,12 @@
 //      and stamp are as they were is left as it is in the frame buffer. (Drawing every
 //      line of every frame is more than the board can do.)
 //
+//      On the board the drawing is done by the second core (COMStartWorker) : the line's
+//      bytes and colours are copied into a queue, so it doesn't matter that the 80186 goes on
+//      and changes them. This core is left with comparing the lines. The worker can draw
+//      about 120 lines a frame ; when more change (a whole new picture) the queue fills, and
+//      the rest wait for the next frame, rather than slowing the Mindset down.
+//
 //      On the display : the picture fills the frame buffer's width (640 pixels once on the
 //      PC, twice on the board's 1280 ; 320 pixels twice as wide). A 200 line picture line
 //      is 2 rows on the PC (400) and 3 on the board (600, with 60 rows above and below,
@@ -100,6 +106,30 @@ static int field;                                                               
 static int borderDrawn = -1;                                                        // The black rows drawn (0), or not (-1)
 #define SHADOW_LINES        (400)                                                   // Video RAM lines (400 interlaced)
 #define SHADOW_BYTES        (160)                                                   // Bytes a line, at most
+#define QUEUE_LINES         (128)                                                   // Lines that can be waiting to be drawn,
+                                                                                    // a power of 2.
+#define WAKE_LINES          (16)                                                    // The worker is woken every so many.
+
+//
+//      A line to draw, with all that is needed to : the 80186 goes on changing the video RAM
+//      and the palette while it waits.
+//
+typedef struct {
+    uint8_t bytes[SHADOW_BYTES];                                                    // Its video RAM,
+    uint8_t palette[16][3];                                                         // the colours, as paletteBytes,
+    const uint8_t *map;                                                             // the entry for each pixel value,
+    uint16_t pixels;                                                                // pixels across,
+    uint16_t y;                                                                     // the display row it goes to,
+    uint8_t rows;                                                                   // how many rows it fills,
+    uint8_t bits;                                                                   // and bits a pixel.
+} DRAWLINE;
+
+static DRAWLINE *queue;                                                             // The lines waiting : a ring, put in by
+static volatile uint32_t queueIn = 0,queueOut = 0;                                  // core 0, taken out by the worker.
+static bool hasWorker;                                                              // false : drawn at once, here.
+static int resumeAt = -1;                                                           // The queue was full at this line of a
+static bool restSkipped = false;                                                    // picture ; the rest of that one is left.
+static int unwoken;                                                                 // Put in since the worker was woken.
 static uint8_t *shadow;                                                             // Each line's bytes when last drawn,
 static uint32_t shadowStamp[SHADOW_LINES];                                          // and the stamp it was drawn with.
 static uint32_t stamp = 1;                                                          // Changed with the mode or palette.
@@ -250,12 +280,14 @@ static void _VIDBorderRows(int y,int rows) {
  *             entries the mode uses, each repeated to fill the width.
  *
  * @param      row      The row (DSP_STRIDE bytes)
- * @param[in]  address  The line's first byte in video RAM
+ * @param[in]  line     The line's bytes
  * @param[in]  bits     Bits a pixel (1, 2, 4)
  * @param[in]  pixels   Pixels across (320, 640)
  * @param[in]  map      The palette entry for each pixel value
+ * @param[in]  palette  The colours
  */
-static void _VIDDrawLine(uint8_t *row,const uint8_t *line,int bits,int pixels,const uint8_t *map) {
+static void _VIDDrawLine(uint8_t *row,const uint8_t *line,int bits,int pixels,const uint8_t *map,
+                                                                        const uint8_t palette[16][3]) {
     int repeat = PIXEL_WIDTH * (640 / pixels);                                      // Display pixels a pixel
     int perWord = 16 / bits;
     int mask = (1 << bits) - 1;
@@ -264,7 +296,7 @@ static void _VIDDrawLine(uint8_t *row,const uint8_t *line,int bits,int pixels,co
         uint16_t word = (line[0] << 8) | line[1];                                   // Big endian
         line += 2;
         for (int p = 0;p < perWord;p++) {
-            const uint8_t *c = paletteBytes[map[(word >> (16 - bits * (p + 1))) & mask]];
+            const uint8_t *c = palette[map[(word >> (16 - bits * (p + 1))) & mask]];
             uint8_t b = c[0],g = c[1],rd = c[2];
             switch (repeat) {                                                       // (Unrolled : the board's most
                 case 4: out[9] = b;out[10] = g;out[11] = rd;                        // common widths.)
@@ -282,7 +314,37 @@ static void _VIDDrawLine(uint8_t *row,const uint8_t *line,int bits,int pixels,co
 }
 
 /**
- * @brief      Draw picture line n of this field.
+ * @brief      Draw a line from the queue.
+ */
+static void _VIDDrawQueued(const DRAWLINE *d) {
+    uint8_t *row = DSPRowBuffer();
+    _VIDDrawLine(row,d->bytes,d->bits,d->pixels,d->map,d->palette);
+    DSPRowOutput(row,0,DSP_STRIDE,d->y,d->rows);
+}
+
+/**
+ * @brief      The worker : draw all the lines waiting. (On the board's second core : it uses
+ *             nothing that the machine changes.)
+ */
+static void _VIDWorker(void) {
+    while (queueOut != __atomic_load_n(&queueIn,__ATOMIC_ACQUIRE)) {
+        _VIDDrawQueued(&queue[queueOut % QUEUE_LINES]);
+        __atomic_store_n(&queueOut,queueOut + 1,__ATOMIC_RELEASE);
+    }
+}
+
+/**
+ * @brief      Wake the worker, if lines have been put in since it was last woken. Once a
+ *             frame at least, so none is left waiting when the machine is paused.
+ */
+void VIDWake(void) {
+    if (unwoken == 0) return;
+    unwoken = 0;
+    COMWakeWorker();
+}
+
+/**
+ * @brief      Look at picture line n of this field, and if it has changed, have it drawn.
  */
 static void _VIDDrawPictureLine(int n) {
     static const uint8_t map4[16] = { 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 };
@@ -295,6 +357,21 @@ static void _VIDDrawPictureLine(int n) {
     int pixels = large ? 320 : 640;
     const uint8_t *map = (bits == 4) ? map4 : (bits == 2) ? (large ? map2Large : map2Small) :
                          ((large && !ibm) ? map1Large : map1Small);
+
+    //
+    //      If the queue fills (a whole new picture, as the worker can draw about 120 lines a
+    //      frame), this core doesn't wait : the rest of the picture is left, and the next
+    //      frame starts from there, so every part has its turn. What is left out is still
+    //      different from what was last drawn, so it is drawn when it is looked at again.
+    //
+    if (n == 0) restSkipped = false;
+    if (restSkipped || n < resumeAt) return;
+    resumeAt = -1;
+    if (queueIn - __atomic_load_n(&queueOut,__ATOMIC_ACQUIRE) >= QUEUE_LINES) {
+        resumeAt = n;
+        restSkipped = true;
+        return;
+    }
 
     int line = interlace ? n * 2 + field : n;                                       // The line of video RAM,
     uint32_t address = (control & CONTROL_BANK) ? 16000 : 0;                        // and where it is.
@@ -310,8 +387,13 @@ static void _VIDDrawPictureLine(int n) {
         if (rows == 0) return;
     }
     int bytes = pixels * bits / 8;                                                  // The line's bytes : as last drawn ?
-    uint8_t current[SHADOW_BYTES];
-    for (int i = 0;i < bytes;i++) current[i] = vram[(address + i) & 0x7FFF];
+    address &= 0x7FFF;                                                              // (If it goes past the end, the start follows.)
+    const uint8_t *current = vram + address;
+    uint8_t joined[SHADOW_BYTES];
+    if (address + bytes > 0x8000) {
+        for (int i = 0;i < bytes;i++) joined[i] = vram[(address + i) & 0x7FFF];
+        current = joined;
+    }
     uint32_t lineStamp = stamp * 2;                                                 // (Interlaced : each field its own.)
     if (control & CONTROL_INTERLACE) lineStamp += (uint32_t)field;
     uint8_t *kept = shadow + line % SHADOW_LINES * SHADOW_BYTES;
@@ -319,9 +401,17 @@ static void _VIDDrawPictureLine(int n) {
     shadowStamp[line % SHADOW_LINES] = lineStamp;
     memcpy(kept,current,bytes);
 
-    uint8_t *row = DSPRowBuffer();
-    _VIDDrawLine(row,current,bits,pixels,map);
-    DSPRowOutput(row,0,DSP_STRIDE,y,rows);
+    DRAWLINE *d = &queue[queueIn % QUEUE_LINES];
+    memcpy(d->bytes,kept,bytes);
+    memcpy(d->palette,paletteBytes,sizeof(paletteBytes));
+    d->map = map;d->pixels = (uint16_t)pixels;d->bits = (uint8_t)bits;
+    d->y = (uint16_t)y;d->rows = (uint8_t)rows;
+    __atomic_store_n(&queueIn,queueIn + 1,__ATOMIC_RELEASE);
+    if (!hasWorker) {
+        _VIDWorker();
+    } else if (++unwoken >= WAKE_LINES) {
+        VIDWake();
+    }
 }
 
 // *******************************************************************************************
@@ -374,8 +464,12 @@ void VIDRedraw(void) {
  */
 void VIDReset(uint8_t *videoRAM) {
     vram = videoRAM;
-    if (shadow == NULL) shadow = malloc(SHADOW_LINES * SHADOW_BYTES);
-    if (shadow == NULL) ERROR("No memory for the display");
+    if (shadow == NULL) {                                                           // The first time.
+        shadow = malloc(SHADOW_LINES * SHADOW_BYTES);
+        queue = COMFastMemory(QUEUE_LINES * sizeof(DRAWLINE));
+        if (shadow == NULL || queue == NULL) ERROR("No memory for the display");
+        hasWorker = COMStartWorker(_VIDWorker);
+    }
     stamp++;
     control = screenPosition = interruptPosition = 0;
     paletteIndex = borderIndex = 0;

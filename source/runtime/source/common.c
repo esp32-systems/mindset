@@ -154,3 +154,10 @@ char *COMArgument(int n) {
     return (n >= 0 && n < argumentCount) ? arguments[n] : NULL;
 }
 
+//
+//      The PC has no worker (common_module.h) : what would be its work is done by the caller.
+//
+bool COMStartWorker(void (*work)(void)) { (void)work;return false; }
+void COMWakeWorker(void) {}
+void COMFinishWorker(void) {}
+void *COMFastMemory(uint32_t size) { return malloc(size); }

@@ -12,6 +12,8 @@
 #include <stdarg.h>
 #include "common_module.h"
 #include "common_module_local.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
 #include "driver/usb_serial_jtag.h"
@@ -176,6 +178,72 @@ int COMUartRead(void) {
     if (!uartReady) return -1;
     uint8_t byte;
     return (uart_read_bytes(UART_PORT,&byte,1,0) == 1) ? byte : -1;
+}
+
+// *******************************************************************************************
+//
+//                              The worker, on the second core
+//
+// *******************************************************************************************
+
+#define WORKER_CORE         (1)                                                     // The emulator's is 0.
+#define WORKER_PRIORITY     (3)                                                     // Below the USB (5) and sound (10) tasks,
+                                                                                    // which are on this core too.
+static TaskHandle_t worker = NULL;
+static void (*workerFunction)(void);
+static volatile uint32_t workerAsked = 0;                                           // Times woken, written by core 0,
+static volatile uint32_t workerDone = 0;                                            // and the last it has finished, by core 1.
+
+/**
+ * @brief      The task : run the function each time it is woken. (Woken several times while
+ *             it runs, it runs once more.)
+ */
+static void _COMWorkerTask(void *arg) {
+    (void)arg;
+    while (true) {
+        ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
+        uint32_t asked = __atomic_load_n(&workerAsked,__ATOMIC_ACQUIRE);
+        workerFunction();
+        __atomic_store_n(&workerDone,asked,__ATOMIC_RELEASE);
+    }
+}
+
+/**
+ * @brief      Start the worker.
+ *
+ * @param[in]  work  What it does : all there is to do, then returns
+ *
+ * @return     false if it can't be : the caller does the work itself.
+ */
+bool COMStartWorker(void (*work)(void)) {
+    if (worker != NULL) return false;                                               // (Only one.)
+    workerFunction = work;
+    return xTaskCreatePinnedToCore(_COMWorkerTask,"worker",4096,NULL,WORKER_PRIORITY,&worker,WORKER_CORE) == pdPASS;
+}
+
+/**
+ * @brief      Wake the worker, as there is something to do.
+ */
+void COMWakeWorker(void) {
+    if (worker == NULL) return;
+    __atomic_store_n(&workerAsked,workerAsked + 1,__ATOMIC_RELEASE);
+    xTaskNotifyGive(worker);
+}
+
+/**
+ * @brief      Wait until the worker has done all it has been woken for.
+ */
+void COMFinishWorker(void) {
+    while (__atomic_load_n(&workerDone,__ATOMIC_ACQUIRE) != workerAsked) vTaskDelay(1);
+}
+
+/**
+ * @brief      Memory in the internal RAM, which is several times as fast as the PSRAM when
+ *             the cache hasn't what is wanted ; in the PSRAM if there is no room.
+ */
+void *COMFastMemory(uint32_t size) {
+    void *p = heap_caps_malloc(size,MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    return (p != NULL) ? p : malloc(size);
 }
 
 /**

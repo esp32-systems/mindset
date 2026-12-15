@@ -273,7 +273,7 @@ Each stage ends with something that can be seen working.
   DOS's DATE and TIME are right, the settings last over a restart, and SHIFT at
   power up starts without them.
 
-### 12. The board
+### 12. The board (done)
 
 - Run it on the ESP32-P4-PC: speed, frame pacing, sound, USB, SD card.
 - Measure, and tune the 80186 core (decode tables, keeping hot state in

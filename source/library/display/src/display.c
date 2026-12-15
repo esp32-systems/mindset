@@ -172,6 +172,7 @@ void DSPInitialise(void) {
  *             (blue, green, red).
  */
 uint8_t *DSPGetFrameBuffer(void) {
+    COMFinishWorker();                                                              // (It draws the Mindset's picture.)
     while (__atomic_load_n(&rowsWaiting,__ATOMIC_SEQ_CST) != 0) vTaskDelay(1);        // Rows first : they would draw over.
     if (cacheStale) {                                                               // The DMA wrote : what the cache has
         cacheStale = false;                                                         // of it is old.
