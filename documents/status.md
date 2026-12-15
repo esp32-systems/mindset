@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, stages 17 and 18 under way.
+Last updated: 15th December 2026, stages 17 and 19 under way (18, GEM, planned).
 
 ## Done
 
@@ -284,7 +284,7 @@ Last updated: 15th December 2026, stages 17 and 18 under way.
   delays (seeks, head load) taken out, 8.2. The rest is the BIOS's and DOS's own code
   and waits, so only running the whole machine faster would help : easy on the PC
   (about 35 times), but the board is 73% busy, so at most 1.4 times there.
-  **Now done** (stage 18) : while a disk is used (a command to the 8272, or the hard
+  **Now done** (stage 19) : while a disk is used (a command to the 8272, or the hard
   disk's trap, in the last half second of the Mindset's time : `MCHDiskUsed()` /
   `MCHDiskBusy()`) `main.c` runs flat out. The Mindset runs just the same, only sooner
   (the sound's queue drops what it can't take). Booting DOS 2.11 from a floppy, 20
@@ -387,7 +387,9 @@ board, but Calc has problems there, so it is an option only. Calc and Graph work
 200. Set up by `vision/tools/install.py` ; `plangui.md` has what is done and what is next
 (the applications, step 5).
 
-**Stage 18**, the extras, alongside. Done : flat out while a disk is used (`94099ea`).
+**Stage 18**, GEM Desktop, is planned (`plan.md`) : not started.
+
+**Stage 19**, the extras (stage 18 until GEM was put before it), alongside. Done : flat out while a disk is used (`94099ea`).
 Tried and taken back, at the user's word : the board's HDMI at 640 x 480 (24MHz, 762 x 525,
 59.99Hz : it built and the bridge took it, but it is not wanted). Not to do : making the IBM
 trap an IBM keyboard (INT 9, port 60H), which booters such as MS Flight Simulator need.

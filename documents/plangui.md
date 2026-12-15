@@ -156,7 +156,7 @@ way, emulator only) or, for a real Mindset, with a driver that draws in the Mind
 ### 4. The mouse (done)
 
 Replace VisiOn's Mouse Systems driver with one that asks the Mindset's BIOS for the mouse
-(INT EEH, AH=1FH), so that a real Mindset's mouse works. (A serial module, stage 18, with a
+(INT EEH, AH=1FH), so that a real Mindset's mouse works. (A serial module, stage 19, with a
 Mouse Systems mouse on it, would also do, but only on the emulator.)
 
 - Done when: the pointer follows the mouse and the buttons choose from menus.

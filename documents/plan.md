@@ -374,13 +374,34 @@ Port VisiCorp's VisiOn and its word processor, spreadsheet and graph application
 Mindset, to run from the hard disk, from floppies and, if it fits, from a cartridge, with its
 work in `vision/` off the repository's root. It has its own plan : `plangui.md`.
 
-### 18. Extras (optional)
+### 18. GEM Desktop
+
+Digital Research's GEM Desktop (1.1 or 1.2, 1985-86) and its applications (GEM Write, Paint,
+Draw, Graph) : the GUI that suits the Mindset best. It was made for an 8088 PC with 256K and
+DOS 2.x, runs from two floppies, and has a CGA 640 x 200 monochrome driver ; the Mindset's
+80186 is about twice an IBM PC. Its work in its own directory off the root (as `vision/`),
+with a plan of its own if it needs one.
+
+- Find a GEM 1.x disk set, and run it from floppies through the IBM trap with its CGA
+  driver, as VisiOn's display works.
+- The keyboard : it should read keys through the BIOS (INT 16H), not the IBM keyboard's
+  hardware (INT 9, port 60H), which the Mindset hasn't got and the trap won't fake.
+- The mouse : find how GEM 1.x reads it. If through an INT 33H driver, VisiOn's
+  (`vision/drivers/mouse.s`) does ; if its screen driver has the mouse code in it, for
+  particular mice, that is patched, or a Mindset driver written.
+- Then, if worth it : a screen driver of the Mindset's own (its 640 x 400 mode, or the
+  GCP). GEM's source was later released (FreeGEM, GPL) : a reference for how its drivers
+  work only, no code copied.
+- Done when: the Desktop starts from floppies, the mouse and keyboard work, and at least
+  one application runs, saves and loads.
+
+### 19. Extras (optional)
 
 - RS-232 module (an 8250) on the UEXT connector / a TCP port.
 - Parallel printer module to a file.
 - Flat out mode (perhaps only while a disk is being used : see `status.md`, Disk speed). (done : flat out
   while a disk is used, on the PC and the board)
-- Consider a 640 x 480 display mode on the board (HDMI) in place of 1280 x 720 :
+- (Tried, and not wanted : the user's word.) Consider a 640 x 480 display mode on the board (HDMI) in place of 1280 x 720 :
   the 640 x 400 picture one row a line, with 40 black rows above and below. Less
   to draw and no uneven 3-row scaling of the 400 line modes; check monitors and
   TVs take it.
