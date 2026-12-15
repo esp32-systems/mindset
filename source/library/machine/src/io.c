@@ -60,7 +60,7 @@ static IODEVICE devices[] = {
     { 0x8080,0x81FF,"module bays","10" },
     { 0x8280,0x8283,"supervisory 8042","4",SUPHostRead,SUPHostWrite },
     { 0x82A0,0x82A3,"sound 8042","9" },
-    { 0x8300,0x8301,"GCP start","6" },
+    { 0x8300,0x8301,"GCP start","6",GCPRead,GCPWrite },
     { 0x8320,0x8321,"display data","5",NULL,NULL,VIDRead,VIDWrite },
     { 0x8322,0x8323,"display control","5",NULL,NULL,VIDRead,VIDWrite },
     { 0x0000,0xFFFF,"unknown","?" }

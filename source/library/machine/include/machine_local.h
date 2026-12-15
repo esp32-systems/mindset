@@ -39,6 +39,18 @@ bool SUPModuleIDMode(void);                                                     
 void SUPTypeKey(uint8_t key,bool shift);                                            // Hold a key down (0 none).
 
 //
+//      Memory as the 80186 sees it (machine.c), for the GCP.
+//
+void MCHPoke(uint32_t address,uint8_t data);                                        // (MCHPeek() is in machine.h.)
+
+//
+//      The graphics coprocessor (gcp.c).
+//
+void GCPReset(void);
+void GCPWrite(uint16_t port,uint8_t data);                                          // 8300 : start.
+uint8_t GCPRead(uint16_t port);                                                     // (Reads nothing : FF.)
+
+//
 //      The display processor (video.c).
 //
 void VIDReset(uint8_t *videoRAM);                                                   // The registers, and the video RAM.

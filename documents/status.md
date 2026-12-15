@@ -16,6 +16,7 @@ Last updated: 15th December 2026, after stage 4.
 | 3 | The machine : memory map, the 80186's peripherals, I/O stubs, the debugger | `bb206be` |
 | 4 | The supervisory 8042 and the keyboard 8749, joined and connected; `-type` | `facdffb` |
 | 5 | The display processor : registers, modes, palette, INT1 / INT2; `-seconds`, `-screenshot` | `dc332c7` |
+| 6 | The GCP (in progress) : transfers, right to left, collision; the Developer's Guide as Markdown | this |
 
 ### Stage 1 in detail
 
@@ -171,6 +172,33 @@ Last updated: 15th December 2026, after stage 4.
   whole frame buffer each frame, needless as the rows go by DMA, and drawing
   every line every frame.) PC : about 68 times real time.
 
+### Stage 6 so far
+
+- `source/library/machine/src/gcp.c` : the GCP, started by a write to 8300.
+  Global modes 0101 and 0005 do the transfer in the parameter block the command
+  area points to; 0501 does nothing (unknown). The transfer is instant : pattern
+  fill, fast (word copy), and the normal one, bit by bit : source and
+  destination bits, source mask, the eight logic operations, the write mask,
+  transparency, pixel widths 1-8, not advancing the source, line steps (negative
+  for bottom to top), right to left and collision detection. Status : bits 8-9
+  done, bit 10 collision. The GCP works on all of memory (`MCHPoke`).
+- Right to left and collision were worked out from the BIOS (`hardware.md`, the
+  GCP section) : MAME leaves both out.
+- **The check** : the BIOS's GCP self-test passes (no "Graphics Co-processor
+  Test Failed", so no "Press any key" either), and the BIOS goes on to draw the
+  Mindset System Configuration screen itself (TV / Monitor, Beeper, Program
+  Load Priority, screen position, time, "RAM = 256k bytes", "Power Fail" : the
+  clock isn't written, stage 10's area). Board : real time, 72% busy.
+- `documents/developers-guide.md` : the Software Developer's Guide as Markdown,
+  made from the OCR text (`downloads/docs/Mindset_Software_Developers_Guide.txt`)
+  by `scripts/guide_to_markdown.py` : flowing paragraphs, headings and a
+  contents list, the command layouts as labels and lists, tables kept, the
+  figures' text left out, many OCR mistakes put right (not all : check the PDF
+  where it matters).
+- Left : the GCP's interrupt (where it comes from), the time a transfer takes,
+  and the plan's checks with the diagnostics disk and Lumena, which need floppy
+  disks (stage 7). So stage 6 isn't marked done.
+
 ## Disassemblies
 
 `documents/disassembly` has straight disassemblies of the four ROMs (the BIOS, and
@@ -182,10 +210,10 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 6 : the graphics coprocessor**, which the BIOS waits on at F800:2AD0 : its
-command area at BFD74 (the BIOS waits for bit 9 of the word there). Done when the
-BIOS's text is right in every mode and the SYS CONFIG screen shows. Then stage 7,
-floppy disks (Vyper, in `downloads/vyper`, needs 6, 7 and probably 9 and 10).
+**Stage 6's rest** (the GCP's interrupt; checks with the diagnostics disk and
+Lumena, after stage 7), then **stage 7, floppy disks and DOS** (Vyper, in
+`downloads/vyper`, needs 6, 7 and probably 9 and 10). The BIOS now sits in its
+configuration screen : after it, it boots from a cartridge or the disk.
 
 ## Building and running
 

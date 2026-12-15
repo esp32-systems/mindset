@@ -200,22 +200,33 @@ From the Developer's Guide (Table 4-1, INT EFH AH=00H), with the IBM modes from 
 
 A blitter. The 80186 puts a parameter block in memory, writes its address at
 BFD78 (offset) and BFD7A (segment) and a global mode at BFD76, then writes any
-value to port 8300. When done, the GCP sets bits 8-10 of the status word at
-BFD74 *(MAME)*. All words are big endian.
+value to port 8300. When done, the GCP sets bits 8 and 9 of the status word at
+BFD74, and bit 10 if it found a collision (the BIOS's GCP test, F800:6375-63AF,
+fails without it; MAME sets all three always). The BIOS clears the status word
+before each start and writes 0300 (bits 8-9) as idle (F800:5A9A). All the
+GCP's words are big endian: the BIOS byte swaps every one it writes.
+
+The BIOS's code uses segment BBE8 for the command area (BBE8:3EF4 = BFD74), and
+its own parameter block is at BBE8:3F20.
+
+Global modes (at BFD76, read big endian): 0101 and 0005 do a transfer *(MAME)*.
+0501 is started three times at start up (F800:2ABE, F800:6182); the BIOS only
+waits for done and uses no result, so what it does is unknown (perhaps a set
+up). The emulator does nothing for it.
 
 The parameter block (14 words) *(MAME)*:
 
 | Offset | What |
 | --- | --- |
 | 0 | Mode (below) |
-| 2, 4 | Source address, source bit (0-15, from the top) |
-| 6, 8 | Destination address, destination bit |
+| 2, 4 | Source address, and the bit of its first pixel (15 = the top bit) |
+| 6, 8 | Destination address and bit |
 | 10, 12 | Width (in bits), height (in lines) |
 | 14, 16 | Source and destination steps from one line to the next (bytes) |
 | 18 | Source AND mask |
 | 20, 22 | Source and destination segments |
-| 24 | Destination write mask |
-| 26 | Collision mask and compare value |
+| 24 | Destination write mask (its top bit lines up with the first pixel) |
+| 26 | Collision: mask (high byte) and value (low byte) |
 
 Mode bits: `-f-w wnpi ktxm mm--` *(MAME)*
 
@@ -226,14 +237,41 @@ Mode bits: `-f-w wnpi ktxm mm--` *(MAME)*
 | 10 | Invert collision flag |
 | 9 | Pattern fill (one source word repeated) |
 | 8 | Advance the source (0: one source word for everything) |
-| 7 | Detect collisions |
-| 6 | Transparent: pixels of value 0 are not written |
-| 5 | Right to left |
+| 7 | Detect collisions (the BIOS's test sets it: F800:6380) |
+| 6 | Transparent: pixels of value 0 (before any NOT) are not written |
+| 5 | Right to left: the addresses and bits are the line's last pixel's (its top bit) |
 | 4-2 | Logic: 0 src, 1 src AND dst, 2 src OR dst, 3 src XOR dst, 4-7 the same with NOT src |
 
-The Developer's Guide, section 4, describes the BIOS's GCP commands (clipping,
-collision, custom characters, transfers), which tell us more about what the
-hardware has to do.
+The Developer's Guide, section 4 (now `documents/developers-guide.md`), describes
+the BIOS's GCP commands (clipping, collision, custom characters, transfers),
+which tell us more about what the hardware has to do.
+
+What the BIOS shows about the parts MAME leaves out:
+
+- **Right to left**: BLT COPY (F800:2CD5) takes flags in DX: 01 the source
+  bottom to top, 02 the destination bottom to top (each negates its step and
+  starts at the last line), 04 / 08 the source / destination right to left
+  (each starts at the line's last pixel, F800:2E13 and 2E61); 04 or 08 sets
+  mode bit 5. 10 is fast mode (then no right to left). It is what an
+  overlapping copy needs, like memmove. The emulator reads the whole source
+  line before writing it.
+- **Collision**: the test sets bit 7 with a collision word of 0000 and expects
+  bit 10 of the status. The emulator's guess: a collision is a written pixel
+  whose old destination value matches the value under the mask (bit 10 of the
+  mode inverts the match). The BIOS keeps a word of collision flags, one bit
+  for each transfer of a call (F800:3ED0), which the GCP WAIT command returns.
+- **Clipping** is the BIOS's own (F800:42E0): it trims the rectangle before
+  starting the GCP, and notes that it did. The GCP doesn't clip.
+- **The GCP's interrupt** (collision, clip, done): the BIOS has a handler for
+  it (F800:3ED0 calls the user's routine). Where it comes from isn't known yet
+  (MAME guesses the supervisory 8042, 8282).
+- The BIOS's self-test (F800:6150-647A) checks every logic operation against a
+  cleared and a set destination, the write mask, transparency and single pixel
+  positions, and sets bit 0800 of 0040:001E (shown as "Graphics Co-processor
+  Test Failed") if anything is wrong.
+- The guide's figure 4-1 gives the palette word's monitor bits too: bit 15
+  intensity, bits 14, 13, 12 red, green, blue, as well as the television's bits
+  0-8 and the genlock key bit 9.
 
 ## Sound
 

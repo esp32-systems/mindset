@@ -20,13 +20,17 @@ as stages are done.
 | The 80186's timer inputs (TMR IN0, IN1) | Left as MAME's 80186 has them | Taken as held high, so the timers count. Agrees with MAME's start up timing. |
 | Port 804C | Not mapped | A stub that reads FFFF : the BIOS reads it and throws it away. |
 | INT2's line | Fixed at line 398 of 480 | The picture line register 2 gives (MAME's own reckoning of its position, `199 - y`). One of the two is wrong for some value. |
+| The GCP's status bit 10 (0400) | Set after every transfer | Set only when collision detection (mode bit 7) finds a match. With MAME, a program using collisions would collide every time. |
+| GCP collision detection | Not done | A written pixel whose old value matches the collision word's value under its mask (a guess from the BIOS's test). |
+| GCP right to left (mode bit 5) | Ignored : the addresses taken as the first pixel's | The addresses taken as the last pixel's, as the BIOS's BLT COPY gives them; the line's source read before it is written. MAME would start at the last pixel and draw rightwards : the copy lands its width, less a pixel, too far right. |
+| GCP global mode 0501 | Nothing | Nothing (the same; what it is isn't known) |
 | The 80186's instruction timings | MAME's | Intel's data sheet : the BIOS's CPU timing loop (F800:00D5) ends 2 passes in 10,300 later here (0.02%). One of the two has an instruction's cycles wrong. |
 
 ## Not written yet (stubs : reads FF, writes lost, logged)
 
 | What | Stage |
 | --- | --- |
-| The GCP (8300) : the BIOS waits for it to finish at F800:2AD0 | 6 |
+| The GCP's interrupt, and the time a transfer takes (it is instant) | 6 / later |
 | The floppy controller (8050-8062) | 7 |
 | The IBM trap (0000-7FFF, 8040, 8048) | 8 |
 | The sound 8042 (82A0-82A3) : the BIOS waits on it for about 40 seconds | 9 |

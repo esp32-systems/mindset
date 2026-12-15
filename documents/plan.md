@@ -188,6 +188,10 @@ Each stage ends with something that can be seen working.
   commands and the BIOS: right to left, collision detection and clipping, the
   GCP interrupt.
 - Instant at first; a rough time per word later, if software depends on it.
+- Convert the Software Developer's Guide (PDF) to a text version in
+  `documents/` : normal flowing text (paragraphs joined, page headers, footers
+  and numbers removed, tables kept as tables), without the text the OCR picked
+  up from the figures. The GCP's commands are in its section 4.
 - Checked with what the BIOS, the diagnostics disk and Lumena draw, compared
   with the guide and with MAME.
 - Done when: the BIOS's text (drawn by the GCP) is right in every mode, and the

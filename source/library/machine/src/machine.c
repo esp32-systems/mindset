@@ -94,6 +94,18 @@ uint8_t MCHPeek(uint32_t address) {
     return readPage[address >> PAGE_SHIFT][address & (PAGE_SIZE - 1)];
 }
 
+/**
+ * @brief      Write memory as the 80186 would (ROM and unmapped space lose it). For the
+ *             GCP, which works on all of memory, not only video RAM.
+ *
+ * @param[in]  address  20 bit address
+ * @param[in]  data     The byte
+ */
+void MCHPoke(uint32_t address,uint8_t data) {
+    address &= 0xFFFFF;
+    writePage[address >> PAGE_SHIFT][address & (PAGE_SIZE - 1)] = data;
+}
+
 //
 //      The 80186, built here : memory inline, I/O through io.c, the interrupt type from the
 //      80186's own interrupt controller.
@@ -346,6 +358,7 @@ void MCHReset(void) {
     scanline = 0;frameCount = 0;
     lineLeft = _MCHLineCycles(&owed86,MCH_CPU_HZ);
     VIDReset(vram);
+    GCPReset();
 }
 
 // *******************************************************************************************

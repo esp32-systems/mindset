@@ -120,7 +120,7 @@ static void _Screenshot(const char *file) {
 int MAINPROGRAM(void) {
     DSPInitialise();                                                                // The HDMI display (or window), all black.
     HIDInitialise();                                                                // The USB keyboard, mouse and gamepads.
-    LOG("Mindset emulator : stage 5, the display (%s)",COMPlatformName());
+    LOG("Mindset emulator : stage 6, the GCP (%s)",COMPlatformName());
 
     #ifdef RUNTIME
     const char *listing = _Option("-listing");                                      // -listing : the disassemblies, and stop.
