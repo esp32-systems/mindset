@@ -16,7 +16,7 @@ Last updated: 15th December 2026, after stage 4.
 | 3 | The machine : memory map, the 80186's peripherals, I/O stubs, the debugger | `bb206be` |
 | 4 | The supervisory 8042 and the keyboard 8749, joined and connected; `-type` | `facdffb` |
 | 5 | The display processor : registers, modes, palette, INT1 / INT2; `-seconds`, `-screenshot` | `dc332c7` |
-| 6 | The GCP (in progress) : transfers, right to left, collision; the Developer's Guide as Markdown | this |
+| 6 | The GCP (in progress) : transfers, right to left, collision; the Developer's Guide as Markdown | `fb65e50` |
 
 ### Stage 1 in detail
 
