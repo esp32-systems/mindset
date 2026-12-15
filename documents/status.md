@@ -18,6 +18,7 @@ Last updated: 15th December 2026, during stage 7.
 | 5 | The display processor : registers, modes, palette, INT1 / INT2; `-seconds`, `-screenshot` | `dc332c7` |
 | 6 | The GCP : transfers, right to left, collision; the Developer's Guide as a clean PDF | `fb65e50`, `5dce0b2` |
 | 7 | Floppy disks : the 8272, IMD disks, MS-DOS boots and writes; the F12 disk menu; control.py | `3f4a092`, `5dce0b2` |
+| 8 | The IBM trap : ports 0000-7FFF caught for the BIOS; GW-BASIC and 4-Point Graphics patched | (this commit) |
 
 ### Stage 1 in detail
 
@@ -206,10 +207,9 @@ Last updated: 15th December 2026, during stage 7.
 - **A display bug found** : mode bits 10-9 are the pixels a byte as a power of
   2 (as MAME) : at 320 across 0 = 4 bits, 1 = 2, 2 = 1 ; at 640 across 0 = 2, 1 = 1.
   This fixed `msdos-2.11.imd`'s striped screen and the diagnostics' keyboard test.
-- **Copy protection** : Lumena and Designer read cylinder 40, which isn't in
-  the dumps (cylinders 0-39), so both refuse to run from them.
-  `software/lumena.imd` and `software/designer-program.imd` have the check
-  patched out (`software/README.md` says where) ; the dumps as they were are in
+- **Copy protection** : Lumena, Designer, GW-BASIC and 4-Point Graphics read cylinder 40, which isn't in
+  the dumps (cylinders 0-39), so they refuse to run from them.
+  The images in `software/` have the check patched out (`software/README.md` says where) ; the dumps as they were are in
   `software/old/`.
 - Left : the time a transfer takes (instant now) ; global mode 0501 (unknown).
 
@@ -252,6 +252,23 @@ Last updated: 15th December 2026, during stage 7.
   `umount`, `disks`), `type` (with `-type`'s escapes), `shot`, `regs`, `peek`,
   `poke`, `reset`, `pause`, `resume`. The board's log is off while it talks.
 
+### Stage 8 in detail
+
+- `source/library/machine/src/trap.c` : the trap (`hardware.md`, The IBM trap). A
+  trapped access is two words in a buffer, moved at once by DMA channel 1, then INT0
+  and NMI ; the BIOS does the rest. `machine.c` joins the trap's and the FDC's
+  DRQ1 and INT0 (`MCHSetDRQ1`, `MCHSetINT0`).
+- NMI is a deduction from the BIOS, and differs from MAME (`mame-differences.md`).
+- **The checks** : the diagnostics' I/O trap test completes with no errors (some
+  16,000 INs and OUTs ; also that port 9000 isn't trapped). ANSI.SYS scrolls the
+  screen through 3D8 and 3DA. From DEBUG, `o 3d8 a` gives 320 x 200
+  graphics and `o 3d9 14` a red background ; from GW-BASIC `INP(&H3DA)` gives
+  9, 0, 9, 0 and `INP(&H201)` 240, all as the BIOS's routines say.
+- Running from `msdos-2.00.imd` (start DOS, change the disk, then the program's
+  name) : Norton's NU, GW-BASIC (`basica`), 4-Point Graphics (`4point`), Designer.
+- Vyper starts, unpatched : its title screen shows, and after a key it waits for
+  the sound 8042 (82A2) for ever, so stage 9 is next for it.
+
 ## Disassemblies
 
 `documents/disassembly` has straight disassemblies of the four ROMs (the BIOS, and
@@ -263,8 +280,8 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 8**, the IBM trap (the diagnostics' I/O trap test, IBM PC programs).
-Vyper (`software/vyper.imd`) needs 6, 7 and probably 9 and 10. Every start shows
+**Stage 9**, the sound : the BIOS waits 40 seconds for the sound 8042 at each
+start, and Vyper (`software/vyper.imd`) stops on it after its title. Every start shows
 the SYS CONFIG screen ("Power Fail" : the clock isn't written) ; ALT-RESET
 (`\r` in `-type`) leaves it.
 

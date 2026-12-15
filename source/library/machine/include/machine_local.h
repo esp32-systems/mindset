@@ -60,6 +60,26 @@ uint8_t FDCRead(uint16_t port);                                                 
 void FDCWrite(uint16_t port,uint8_t data);
 bool FDCInterrupt(void);                                                            // Its latch (INT0 ; the 8042's T1).
 
+//
+//      The IBM trap (trap.c) : ports 0000-7FFF, and its 8040 (DMA) and 8048.
+//
+void TRPReset(void);
+void TRPWrite(uint16_t port,uint16_t data);
+uint16_t TRPRead(uint16_t port);
+uint16_t TRPPortRead(uint16_t port);
+void TRPPortWrite(uint16_t port,uint16_t data);
+
+//
+//      DRQ1 and INT0, each shared by the FDC and the trap (machine.c) : each asks for its
+//      own, and the 80186 sees either.
+//
+#define DRQ1_FDC    (0)
+#define DRQ1_TRAP   (1)
+#define INT0_FDC    (0)
+#define INT0_TRAP   (1)
+void MCHSetDRQ1(int source,bool on);
+void MCHSetINT0(int source,bool on);
+
 #define DSK_DRIVES  (2)
 
 typedef struct _DskSector {                                                         // A sector : its ID and data.

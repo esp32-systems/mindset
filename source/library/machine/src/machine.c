@@ -137,6 +137,34 @@ static const P186BUS dmaBus = {
     .readIO = IORead8,.writeIO = IOWrite8,.readIO16 = IORead16,.writeIO16 = IOWrite16
 };
 
+//
+//      DRQ1 and INT0 are each wired to two things, the FDC and the IBM trap : the 80186
+//      sees either one's request.
+//
+static bool drq1[2],int0[2];
+
+/**
+ * @brief      The FDC or the trap asks for DMA channel 1, or stops asking.
+ *
+ * @param[in]  source  DRQ1_FDC or DRQ1_TRAP
+ * @param[in]  on      Asking
+ */
+void MCHSetDRQ1(int source,bool on) {
+    drq1[source] = on;
+    P186SetDMARequest(1,drq1[DRQ1_FDC] || drq1[DRQ1_TRAP]);
+}
+
+/**
+ * @brief      The FDC or the trap interrupts on INT0, or stops.
+ *
+ * @param[in]  source  INT0_FDC or INT0_TRAP
+ * @param[in]  on      Interrupting
+ */
+void MCHSetINT0(int source,bool on) {
+    int0[source] = on;
+    P186SetInput(0,int0[INT0_FDC] || int0[INT0_TRAP]);
+}
+
 // *******************************************************************************************
 //
 //                                      The other CPUs
@@ -397,6 +425,7 @@ void MCHReset(void) {
     VIDReset(vram);
     GCPReset();
     FDCReset();
+    TRPReset();
 }
 
 // *******************************************************************************************

@@ -212,12 +212,13 @@ Each stage ends with something that can be seen working.
 - Done when: MS-DOS boots from `msdos-2.00` / `msdos-2.11`, DIR works, and a file can be
   written and read back.
 
-### 8. The IBM trap
+### 8. The IBM trap (done)
 
 - Ports 0000-7FFF caught, the buffer, INT0 and DMA channel 1, as the BIOS
   expects. The layout of the buffer comes from the BIOS's handler.
-- Done when: an IBM PC program that writes to the CGA ports (PC Paintbrush, 4-Point
-  Graphics) runs.
+- Done when: an IBM PC program that writes to the CGA ports runs. (ANSI.SYS, which
+  writes 3D8 and reads 3DA for each line it scrolls. PC Paintbrush and 4-Point
+  Graphics run too, but haven't been seen to write them.)
 
 ### 9. Sound
 

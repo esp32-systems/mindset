@@ -104,6 +104,7 @@ The 80186's own interrupt controller, in master mode *(MAME)*:
 | Input | Source |
 | --- | --- |
 | INT0 | FDC interrupt or IBM trap |
+| NMI | The IBM trap (worked out from the BIOS : see The IBM trap) |
 | INT1 | Vertical blank |
 | INT2 | Display interrupt: at a programmable screen position (MAME fixes it at line 398) |
 | | Until the display is written (stage 5) the emulator raises INT1 for lines 242-261 of each 262 line field and INT2 for line 199. |
@@ -388,6 +389,39 @@ appendices F and G) says the CSP does.
   emulator's disk menu, so only ALT-F12, ALT-RESET, reaches the Mindset), and
   its F10 is Num Lock (the PC's F10 stops in the debugger).
 
+## The IBM trap
+
+Worked out from the BIOS (F800:6558-6998) and the diagnostics disk's trap test,
+with MAME for the ports.
+
+- Every IN or OUT to ports 0000-7FFF is caught, and goes into a buffer as two
+  words : for a write the port, then the data bus (a byte to an odd port is in
+  the high half) ; for a read the port with bit 15 set, then a word that isn't
+  used (0 in MAME).
+- The buffer raises DRQ1. The BIOS has DMA channel 1 ready (control A247 : words,
+  source synchronised, 8 of them) from port 8040 to BBE8:3ED4, whenever the
+  FDC isn't using it. When the buffer has been taken the trap interrupts : INT0
+  *(MAME)*, and NMI, whose vector is the BIOS's trap handler. Reading 8048
+  clears it.
+- The handler (F800:6574) takes each entry, looks the port up in a table, calls
+  its routine, and sets the DMA up again. A read's routine returns AL, which the
+  handler leaves in the program's AX : so the IN gets its value after it has
+  finished. Ports not in the tables do nothing.
+
+| Port | Read (table F800:647C) | Write (table F800:64DC) |
+| --- | --- | --- |
+| 0020 | | End of interrupt, passed to the 80186's |
+| 0040, 0042, 0043 | | The 8253 : the timer 0 rate, the speaker's pitch (the sound 8042), the mode |
+| 0060 | The key (the 8042's command 8C) | |
+| 0061 | What was last written | The speaker on or off (the sound 8042) |
+| 0201 | F0 : no joystick buttons | |
+| 03D4, 03D5 | 3D5 : the cursor's address, high or low | The 6845 : only registers 0A, 0B (cursor shape), 0E, 0F (cursor address) |
+| 03D8 | | The CGA mode : sets the BIOS's mode 0-6, keeping the display memory. Video off (bit 3) is ignored |
+| 03D9 | | The CGA colours : the background, or the border in text modes, and the palette |
+| 03DA | 09 and 00 by turns : retrace, then not | |
+| 02F8-02FF, 03F8-03FF | A serial module's registers, if fitted | The same |
+| 0278-027A, 0378-037A, 03BC-03BE | The printer module's | The same |
+
 ## Disks
 
 - The software on bitsavers is in ImageDisk (`.imd`) files
@@ -395,9 +429,9 @@ appendices F and G) says the CSP does.
   CAD Draft, Designer, 4-Point Graphics, PC Paintbrush, an animation and a
   diagnostics disk; `msdos-2.11.imd` and `msdos-2.11-b.imd` are MS-DOS 2.11 (1985 ; the same sectors, two dumps).
 - Most are 360K IBM PC format (40 cylinders, 2 sides, 9 sectors of 512 bytes).
-  `msdos-2.00.imd` is MS-DOS 2.00 (VER says so). Lumena and Designer are
-  copy protected : they read cylinder 40, which no dump has ; `software/` has
-  them patched, the originals in `software/old/`. Vyper (`software/vyper.imd`) is single
+  `msdos-2.00.imd` is MS-DOS 2.00 (VER says so). Lumena, Designer,
+  GW-BASIC and 4-Point Graphics are copy protected : they read cylinder 40, which
+  no dump has ; `software/` has them patched, the originals in `software/old/`. Vyper (`software/vyper.imd`) is single
   sided, 36 cylinders, and its first track has ten sectors, numbered 1-9 and 12
   (copy protection, it seems).
 - The emulator reads the IMD files as they are (`disk.c`): each track a list of
@@ -419,7 +453,7 @@ disassembly and the Developer's Guide should answer most of them.
   display interrupt position maps to a line. MAME guesses.
 - **GCP**: right to left transfers, collision detection, its interrupt, and how
   long a transfer takes. MAME leaves them out.
-- **The IBM trap**: the layout of the buffer read through DMA channel 1.
+- **The IBM trap**: what ports 8044 (written) and 804C (read) do.
 - **8042 interfaces**: what the supervisory 8042's P1 does (MAME ignores it).
 - **Cartridges**: no ROM cartridge has been dumped. NVRAM cartridges can be
   emulated as 8K of saved RAM.

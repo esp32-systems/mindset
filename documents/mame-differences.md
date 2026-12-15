@@ -19,7 +19,9 @@ as stages are done.
 | The 8272 | MAME's full controller, with the drives' timing | At command level : a command runs a few scanlines after its last byte, a seek after its steps (specify's step rate), and the data moves by DMA at once. The 5.25" drives are always ready. |
 | The supervisory 8042's RAM | (MAME's 8042) | 128 bytes, wrapping at 7F : the BIOS reads the key with host command 8C, RAM AC, which is 2C. |
 | The 80186's timer inputs (TMR IN0, IN1) | Left as MAME's 80186 has them | Taken as held high, so the timers count. Agrees with MAME's start up timing. |
-| Port 804C | Not mapped | A stub that reads FFFF : the BIOS reads it and throws it away. |
+| Ports 8044 and 804C | Not mapped | Stubs. The BIOS writes 8044 each time it sets up the trap's DMA, and reads 804C before using the disk (and throws it away) : perhaps DRQ1's switch between the trap and the FDC. Nothing tried needs them. |
+| The IBM trap's interrupt | INT0 | INT0, and NMI too : the BIOS's NMI vector is its trap handler (F800:6558), and it and the diagnostics' handler clear DHLT, which only an NMI sets. With INT0 alone, an IN with interrupts off would not get its value. (The diagnostics' trap test passes either way.) |
+| What a trapped IN reads | 0000 | FFFF. The BIOS replaces AL for the ports it knows ; a port it doesn't know keeps this. |
 | INT2's line | Fixed at line 398 of 480 | The picture line register 2 gives (MAME's own reckoning of its position, `199 - y`). One of the two is wrong for some value. |
 | The GCP's status bit 10 (0400) | Set after every transfer | Set only when collision detection (mode bit 7) finds a match. With MAME, a program using collisions would collide every time. |
 | GCP collision detection | Not done | A written pixel whose old value matches the collision word's value under its mask (a guess from the BIOS's test). |
@@ -33,6 +35,5 @@ as stages are done.
 | What | Stage |
 | --- | --- |
 | The time a GCP transfer takes (it is instant) | later |
-| The IBM trap (0000-7FFF, 8040, 8048) | 8 |
 | The sound 8042 (82A0-82A3) : the BIOS waits on it for about 40 seconds | 9 |
 | The module bays (8080-81FF), the mouse and the joystick (the 8749 reads no movement and nothing pressed) | 10 |

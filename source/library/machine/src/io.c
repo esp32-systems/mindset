@@ -3,7 +3,7 @@
 //
 //      Name :      io.c
 //      Purpose :   The Mindset : the 80186's I/O space. The PCB goes to the 80186's
-//                  peripherals ; every other port is, for now, a stub that logs.
+//                  peripherals, 0000-7FFF to the IBM trap, the rest to the devices.
 //      Date :      15th December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 //
@@ -19,6 +19,9 @@
 //      and its writes are lost, and the first IO_LOG_LIMIT accesses to it are logged, with
 //      where the CPU was. Every access to every device is counted, for MCHLogIOSummary()
 //      (which shows what the BIOS is busy with, or waiting on).
+//
+//      The IBM trap's ports (0000-7FFF) are taken before the table (_IOIsTrap) : the trap
+//      needs the port exactly (an odd one too) and the bus's 16 bits, as trap.c says.
 //
 //      -replay (MCHSetReplay) gives each IN the value MAME's did, from a file made by
 //      scripts/tracecompare.py, to compare the two traces : see documents/status.md.
@@ -48,9 +51,11 @@ typedef struct _IODevice {
 //      The devices, in the order they are looked for : the last catches the rest.
 //
 static IODEVICE devices[] = {
-    { 0x0000,0x7FFF,"IBM trap","8" },
-    { 0x8040,0x8041,"trap buffer (DMA 1)","8" },
-    { 0x8048,0x8049,"trap clear interrupt","8" },
+    { 0x0000,0x7FFF,"IBM trap","8",NULL,NULL,TRPRead,TRPWrite },                // (Reached through _IOIsTrap.)
+    { 0x8040,0x8041,"trap buffer (DMA 1)","8",NULL,NULL,TRPPortRead,TRPPortWrite },
+    { 0x8044,0x8045,"trap 8044 (not known)","8" },
+    { 0x8048,0x8049,"trap clear interrupt","8",NULL,NULL,TRPPortRead,TRPPortWrite },
+    { 0x804C,0x804D,"trap 804C (not known)","8" },
     { 0x8050,0x8051,"FDC control","7",FDCRead,FDCWrite },
     { 0x8054,0x8055,"FDC DMA data","7",FDCRead,FDCWrite },
     { 0x8058,0x8059,"FDC DMA count","7",FDCRead,FDCWrite },
@@ -235,6 +240,18 @@ static void _IODeviceWrite(IODEVICE *d,uint16_t port,uint8_t data) {
 }
 
 /**
+ * @brief      The IBM trap : a byte or word access to 0000-7FFF, counted.
+ *
+ * @param[in]  port  The port
+ */
+static inline bool _IOIsTrap(uint16_t port) {
+    return port < 0x8000;
+}
+static inline void _IOTrapCount(bool write) {
+    if (write) devices[0].writes++; else devices[0].reads++;
+}
+
+/**
  * @brief      IN a byte.
  */
 uint8_t IORead8(uint16_t port) {
@@ -243,6 +260,12 @@ uint8_t IORead8(uint16_t port) {
         uint8_t b = (port & 1) ? (uint8_t)(w >> 8) : (uint8_t)w;
         if (replayFile != NULL) _IOReplayPCB(port,b);
         return b;
+    }
+    if (_IOIsTrap(port)) {                                                          // The trap : a byte, its half of
+        _IOTrapCount(false);                                                        // the bus.
+        uint16_t w = TRPRead(port);
+        _IOReplay(port);                                                            // (MAME's value taken, to keep in step.)
+        return (port & 1) ? (uint8_t)(w >> 8) : (uint8_t)w;
     }
     IODEVICE *d = _IOFind(port);
     uint8_t data = _IODeviceRead(d,port);
@@ -262,6 +285,11 @@ void IOWrite8(uint16_t port,uint8_t data) {
         P186Write(port & 0xFE,(port & 1) ? (uint16_t)(data << 8) : data,MCHCyclesNow());
         return;
     }
+    if (_IOIsTrap(port)) {                                                          // The trap : the byte on both halves.
+        _IOTrapCount(true);
+        TRPWrite(port,(uint16_t)(data | (data << 8)));
+        return;
+    }
     IODEVICE *d = _IOFind(port);
     _IODeviceWrite(d,port,data);
     if (!_IOIsDevice(d)) _IOStubLog(d,port,true,false,data);
@@ -275,6 +303,14 @@ uint16_t IORead16(uint16_t port) {
         uint16_t w = P186Read(port & 0xFE,MCHCyclesNow());
         if (replayFile != NULL) _IOReplayPCB(port,w);
         return w;
+    }
+    if (_IOIsTrap(port)) {                                                          // The trap : one access to an even
+        if ((port & 1) == 0) {                                                      // port, two (bytes) to an odd one.
+            _IOTrapCount(false);
+            _IOReplay(port);
+            return TRPRead(port);
+        }
+        return (uint16_t)(IORead8(port) | (IORead8(port + 1) << 8));
     }
     IODEVICE *d = _IOFind(port);
     uint16_t data;
@@ -297,6 +333,15 @@ uint16_t IORead16(uint16_t port) {
 void IOWrite16(uint16_t port,uint16_t data) {
     if (P186IsControlBlockPort(port)) {
         P186Write(port & 0xFE,data,MCHCyclesNow());
+        return;
+    }
+    if (_IOIsTrap(port)) {                                                          // The trap, as IORead16.
+        if ((port & 1) == 0) {
+            _IOTrapCount(true);
+            TRPWrite(port,data);
+            return;
+        }
+        IOWrite8(port,(uint8_t)data);IOWrite8(port + 1,(uint8_t)(data >> 8));
         return;
     }
     IODEVICE *d = _IOFind(port);

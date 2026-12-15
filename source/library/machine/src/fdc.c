@@ -23,7 +23,8 @@
 //
 //      The 8272's interrupt is latched on its rising edge, and the latch (cleared by
 //      reading 805C) is INT0 (level triggered : the BIOS sets FF38 to 13) and, inverted,
-//      the supervisory 8042's T1 *(MAME)*. (INT0 is shared with the IBM trap, stage 8.)
+//      the supervisory 8042's T1 *(MAME)*. INT0 and DRQ1 are shared with the IBM trap
+//      (trap.c : machine.c's MCHSetINT0 and MCHSetDRQ1).
 //
 //      The commands : specify, sense drive status, recalibrate, seek, sense interrupt
 //      status, read data, read deleted data, write data, write deleted data, read ID, read
@@ -130,7 +131,7 @@ static void _FDCFinish(uint8_t st0,uint8_t st1,uint8_t st2);
  * @brief      INT0 (and the 8042's T1) from the latch.
  */
 static void _FDCUpdateInterrupt(void) {
-    P186SetInput(0,latch);
+    MCHSetINT0(INT0_FDC,latch);
 }
 
 /**
@@ -231,7 +232,7 @@ static void _FDCResult(const uint8_t *bytes,int count,bool interrupt) {
     memcpy(result,bytes,(size_t)count);
     resultBytes = count;resultAt = 0;
     phase = PHASE_RESULT;
-    P186SetDMARequest(1,false);
+    MCHSetDRQ1(DRQ1_FDC,false);
     if (interrupt) _FDCSetInterrupt(true);
 }
 
@@ -308,7 +309,7 @@ static void _FDCStartData(void) {
     }
     phase = PHASE_DATA;
     idlesince = 0;
-    if (!noDMA) P186SetDMARequest(1,true);                                          // (DMA moves it all, now.)
+    if (!noDMA) MCHSetDRQ1(DRQ1_FDC,true);                                          // (DMA moves it all, now.)
 }
 
 /**
@@ -495,7 +496,7 @@ static void _FDCReset(void) {
     phase = PHASE_COMMAND;
     commandBytes = resultBytes = resultAt = 0;
     for (int u = 0;u < 4;u++) { pending[u] = false;seekLines[u] = 0; }
-    P186SetDMARequest(1,false);
+    MCHSetDRQ1(DRQ1_FDC,false);
     fdcInterrupt = false;
     resetLines = RESET_LINES;
 }
