@@ -90,7 +90,7 @@ source/
   library/(c65 modules)    common, display, usb, keyboard, hid, sound, storage, control
   runtime/                 SDL3 runtime (from the c65-emulator)
   scripts/                 control.py, bin2c.py, guide_convert.py
-documents/                 spec.md, hardware.md, plan.md, and later the same
+documents/                 hardware.md, plan.md, status.md, and later the same
                            set the c65-emulator has (install, gettingstarted, limits)
 downloads/                 manuals, ROMs, disks, MAME's driver (reference only)
 ```
