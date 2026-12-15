@@ -93,6 +93,8 @@ source/
 documents/                 hardware.md, plan.md, status.md, and later the same
                            set the c65-emulator has (install, gettingstarted, limits)
 software/                  the floppy disk images (.imd)
+vision/                    VisiOn on the Mindset (stage 17) : its tools, applications,
+                           mouse driver and cartridge version
 downloads/                 manuals, ROMs, MAME's driver (reference only)
 ```
 
@@ -337,7 +339,7 @@ its timing. The emulator does the work itself, when DOS asks for sectors.
 - Done when: DOS has a drive C with no CONFIG.SYS, it starts from it with no floppy, files
   copied to it are there after a restart and can be read by the PC, and programs run from it.
 
-### 16. Replacing the supervisory and keyboard processors (later)
+### 16. Replacing the supervisory and keyboard processors
 
 Done only after DOS and the applications run (stage 12), when the real ROMs
 have shown what they do. The two go together: with both replaced, the serial
@@ -366,17 +368,7 @@ line between them is no longer needed, and the only interface left is the
 - Done when: the logs match for all of the above, and DOS, SYS CONFIG and
   Lumena behave the same with either.
 
-### 17. Extras (optional)
-
-- RS-232 module (an 8250) on the UEXT connector / a TCP port.
-- Parallel printer module to a file.
-- Flat out mode (perhaps only while a disk is being used : see `status.md`, Disk speed).
-- Consider a 640 x 480 display mode on the board (HDMI) in place of 1280 x 720 :
-  the 640 x 400 picture one row a line, with 40 black rows above and below. Less
-  to draw and no uneven 3-row scaling of the 400 line modes; check monitors and
-  TVs take it.
-
-### 18. VisiOn and its applications
+### 17. VisiOn and its applications
 
 Port VisiCorp's VisiOn (the first graphical desktop for the PC, 1983) and its applications
 to the Mindset, using https://git.sr.ht/~nkali/vision-sdk : its notes on how VisiOn works
@@ -386,6 +378,11 @@ to the Mindset, using https://git.sr.ht/~nkali/vision-sdk : its notes on how Vis
 The applications are to be redesigned so that they can be started from the hard disk, and if
 possible there is to be a cartridge version too, with the operating system and the rest on a
 cartridge.
+
+Its work goes in a directory of its own, `vision`, off the repository's root (not in
+`source`, as it is a program for the Mindset rather than part of the emulator) : the tools,
+the redesigned applications, the mouse driver and the cartridge version, with the SDK's
+licence beside any of its code.
 
 VisiOn's API is to be documented, in `documents` : the calls an application makes, the files it
 is made of, and how it is installed, from the SDK's notes and what is found here.
@@ -402,7 +399,7 @@ is made of, and how it is installed, from the SDK's notes and what is found here
   must to use a virtual one.
 - The display : see whether it writes to B8000 as a CGA's, or uses the ports as well, which
   the IBM trap (stage 8) would have to catch. Its drawing could then use the GCP.
-- The mouse : either a serial module (stage 17) with a Mouse Systems mouse on it, or
+- The mouse : either a serial module (stage 18) with a Mouse Systems mouse on it, or
   VisiOn's mouse driver replaced by one that asks the Mindset's BIOS (INT EEH, AH=1FH).
   The second is the one to do, as it could run on a real Mindset with its own mouse.
 - It is known not to run on an IBM PC AT or in most emulators, so expect it to depend on the
@@ -414,6 +411,16 @@ is made of, and how it is installed, from the SDK's notes and what is found here
   exception to the rule that no code is copied except from /aux/claude).
 - Done when: VisiOn starts, its windows and menus work with the mouse, and its word
   processor, spreadsheet and graph applications run.
+
+### 18. Extras (optional)
+
+- RS-232 module (an 8250) on the UEXT connector / a TCP port.
+- Parallel printer module to a file.
+- Flat out mode (perhaps only while a disk is being used : see `status.md`, Disk speed).
+- Consider a 640 x 480 display mode on the board (HDMI) in place of 1280 x 720 :
+  the 640 x 400 picture one row a line, with 40 black rows above and below. Less
+  to draw and no uneven 3-row scaling of the 400 line modes; check monitors and
+  TVs take it.
 
 ## Risks
 
