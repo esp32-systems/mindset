@@ -291,7 +291,19 @@ What the BIOS shows about the parts MAME leaves out:
   Test Failed") if anything is wrong.
 - The guide's figure 4-1 gives the palette word's monitor bits too: bit 15
   intensity, bits 14, 13, 12 red, green, blue, as well as the television's bits
-  0-8 and the genlock key bit 9.
+  0-8 and the genlock key bit 9. A video of Vyper on a real Mindset with an RGB monitor
+  (https://www.facebook.com/groups/retrocomputers/posts/2720565231306674/) agrees : its
+  palette is 91CC, 0052, C116, 71F7 and, for the border, 2020, and the monitor shows a
+  bright blue sky, black ground, red dials, a light panel and a green border. (The
+  television bits give purple, olive, pink, white and dark blue.)
+
+### How long a transfer takes
+
+Not known, but not nothing. In the same video, Vyper's opening (from the dial turning red
+to the last of the doors going) takes about 9 seconds ; the emulator, whose transfers are
+instant, takes about 5.25 of the machine's seconds. So it runs about 1.6 to 1.7 times too
+fast there, and transfers are the likely reason. The opening can be used to check the
+timing. (Read off frames half and quarter of a second apart.)
 
 ## Sound
 

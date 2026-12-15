@@ -35,5 +35,6 @@ as stages are done.
 
 | What | Stage |
 | --- | --- |
-| The time a GCP transfer takes (it is instant) | later |
+| The time a GCP transfer takes (it is instant, so Vyper's opening runs about 1.6 times too fast : `hardware.md`) | later |
+| The colours of an RGB monitor (the palette's bits 12-15), and the border : only a television's colours are shown, as MAME | later |
 | The module bays (8080-81FF) other than the stereo module, the mouse and the joystick (the 8749 reads no movement and nothing pressed) | 10 |
