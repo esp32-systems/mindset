@@ -300,6 +300,8 @@ What the BIOS shows about the parts MAME leaves out:
   SET DISPLAY DEVICE or the SYS CONFIG screen), moves the monitor's four bits down to bits
   0-3 before it loads the palette (F800:53D8) : blue 0, green 1, red 2, intensity 3. So the
   same word means different colours on each. The emulator shows whichever the BIOS is set to.
+- The bright blue in the video is pure (no more red or green in it than in the black), so the
+  intensity bit makes what is on brighter, and doesn't lighten the rest as IBM's does.
 
 ### How long a transfer takes
 

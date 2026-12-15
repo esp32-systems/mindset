@@ -167,8 +167,10 @@ static void _VIDSetPalette(int index,uint16_t data) {
     paletteRaw[index] = data;
     uint8_t *c = paletteBytes[index];                                               // The frame buffer is blue, green, red.
     if ((MCHPeek(BIOS_DEVICE + 1) & BIOS_DEVICE_TV) == 0) {                         // A monitor :
-        int dim = (data & 8) ? 0x55 : 0;                                            // off is 00 or 55, on AA or FF.
-        for (int i = 0;i < 3;i++) c[i] = (uint8_t)(((data >> i) & 1) * 0xAA + dim);
+        uint8_t on = (data & 8) ? 0xFF : 0xAA;                                      // on is AA, or FF if intense, and off is
+        uint8_t off = ((data & 15) == 8) ? 0x55 : 0;                                // 0 : a video of one has a pure blue sky,
+        for (int i = 0;i < 3;i++) c[i] = ((data >> i) & 1) ? on : off;              // not IBM's 5555FF. (Intense black : grey,
+                                                                                    // a guess.)
     } else {                                                                        // A television.
         c[0] = (uint8_t)(((data >> 6) & 7) * 255 / 7);
         c[1] = (uint8_t)(((data >> 3) & 7) * 255 / 7);
