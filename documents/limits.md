@@ -8,7 +8,8 @@ What the emulator doesn't do, or does differently from a real Mindset. There was
 - **The hard drive** isn't the Mindset's : its controller isn't there, only what DOS asks of it (below).
 - **Cartridges** do what the BIOS expects of them, but no real one has been copied, so none has been tried. The wait state some need is not counted.
 - **The IBM trap** is there (a program using an IBM PC's ports has them caught, and the Mindset's BIOS does what it can with them), so IBM programs run as far as they did on a Mindset, which is not all of them.
-- **Speed** : on the board, DOS takes about 65% of one of the two cores, Lumena 77%, and Vyper's busiest scenes 89%, the display being drawn by the other core. Something heavier than Vyper could run slow.
+- **Speed** : on the board, DOS takes about 55-60% of one of the two cores, and Vyper's busiest scenes 70%, the display being drawn by the other core (Lumena took 77% before stage 16, which saved about 17% of a core). Something much heavier than Vyper could run slow.
+- **The supervisory and keyboard processors** are done by function, not by running their ROMs (`-realroms` runs them, on the PC). The 80186 sees the same bytes, in the same order, within a millisecond of the same times, but for one thing : the real supervisory processor loses a key or mouse byte that comes while it is answering a run of the 80186's commands, and this never loses one.
 
 ## The 80186
 

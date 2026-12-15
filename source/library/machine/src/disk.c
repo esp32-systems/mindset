@@ -61,7 +61,8 @@ typedef struct _Disk {
     uint32_t sinceWrite;                                                            // frames ago.
 } DISK;
 
-static DISK disks[DSK_DRIVES];
+static DISK *disks;                                                                 // The drives' disks (_DSKDrives() : made
+                                                                                    // the first time, as they are 132K).
 
 #define IO_SIZE             (4096)                                                  // Every read and write of a file
 static uint8_t ioBuffer[IO_SIZE];                                                   // goes through this, in internal RAM
@@ -88,6 +89,24 @@ static void *_DSKMemory(void *old,size_t size) {
     #else
     return heap_caps_realloc(old,size,MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     #endif
+}
+
+/**
+ * @brief      The drives' disks, made the first time they are wanted. On the board they are
+ *             in PSRAM too : their tables of tracks and sectors are 132K, and as a static they
+ *             took that from the internal RAM, leaving too little for the display's queue (in
+ *             the slow low power RAM, then) and the SD card's DMA. They are only read as a
+ *             sector is, so the PSRAM is quick enough.
+ *
+ * @return     The DSK_DRIVES disks.
+ */
+static DISK *_DSKDrives(void) {
+    if (disks == NULL) {
+        disks = _DSKMemory(NULL,sizeof(DISK) * DSK_DRIVES);
+        if (disks == NULL) ERROR("No memory for the disk drives");
+        memset(disks,0,sizeof(DISK) * DSK_DRIVES);
+    }
+    return disks;
 }
 
 /**
@@ -356,7 +375,7 @@ static void _DSKSave(DISK *d) {
  */
 bool DSKInsert(int drive,const char *name) {
     if (drive < 0 || drive >= DSK_DRIVES) return false;
-    DISK *d = &disks[drive];
+    DISK *d = &_DSKDrives()[drive];
     DSKEject(drive);
     uint32_t size = 0;
     uint8_t *data = _DSKReadFile(name,&size);
@@ -385,26 +404,26 @@ bool DSKInsert(int drive,const char *name) {
  */
 void DSKEject(int drive) {
     if (drive < 0 || drive >= DSK_DRIVES) return;
-    _DSKSave(&disks[drive]);
-    _DSKClear(&disks[drive]);
+    _DSKSave(&_DSKDrives()[drive]);
+    _DSKClear(&_DSKDrives()[drive]);
 }
 
 /**
  * @brief      The file of the disk in a drive ("" if there is none).
  */
 const char *DSKName(int drive) {
-    return DSKPresent(drive) ? disks[drive].name : "";
+    return DSKPresent(drive) ? _DSKDrives()[drive].name : "";
 }
 
 /**
  * @brief      Is there a disk in the drive ? Has it two sides ?
  */
 bool DSKPresent(int drive) {
-    return drive >= 0 && drive < DSK_DRIVES && disks[drive].present;
+    return drive >= 0 && drive < DSK_DRIVES && _DSKDrives()[drive].present;
 }
 
 bool DSKDoubleSided(int drive) {
-    return DSKPresent(drive) && disks[drive].sides > 1;
+    return DSKPresent(drive) && _DSKDrives()[drive].sides > 1;
 }
 
 /**
@@ -420,7 +439,7 @@ bool DSKDoubleSided(int drive) {
 DSKSECTOR *DSKTrack(int drive,int cylinder,int side,int *count) {
     *count = 0;
     if (!DSKPresent(drive) || cylinder < 0 || cylinder >= MAX_CYLINDERS || side < 0 || side > 1) return NULL;
-    TRACK *t = &disks[drive].track[cylinder][side];
+    TRACK *t = &_DSKDrives()[drive].track[cylinder][side];
     *count = t->count;
     return t->count ? t->sector : NULL;
 }
@@ -430,8 +449,8 @@ DSKSECTOR *DSKTrack(int drive,int cylinder,int side,int *count) {
  */
 void DSKWritten(int drive) {
     if (!DSKPresent(drive)) return;
-    disks[drive].dirty = true;
-    disks[drive].sinceWrite = 0;
+    _DSKDrives()[drive].dirty = true;
+    _DSKDrives()[drive].sinceWrite = 0;
 }
 
 /**
@@ -442,7 +461,7 @@ void DSKWritten(int drive) {
  */
 void DSKFormat(int drive,int cylinder,int side,const uint8_t *ids,int count,uint8_t fill) {
     if (!DSKPresent(drive) || cylinder < 0 || cylinder >= MAX_CYLINDERS || side < 0 || side > 1) return;
-    DISK *d = &disks[drive];
+    DISK *d = &_DSKDrives()[drive];
     TRACK *t = &d->track[cylinder][side];
     for (int s = 0;s < t->count;s++) free(t->sector[s].data);
     t->count = 0;
@@ -459,7 +478,7 @@ void DSKFormat(int drive,int cylinder,int side,const uint8_t *ids,int count,uint
  */
 void DSKUpdate(void) {
     for (int i = 0;i < DSK_DRIVES;i++) {
-        DISK *d = &disks[i];
+        DISK *d = &_DSKDrives()[i];
         if (d->dirty && ++d->sinceWrite >= FLUSH_FRAMES) _DSKSave(d);
     }
 }
@@ -468,5 +487,5 @@ void DSKUpdate(void) {
  * @brief      Save every disk that has changed (when the emulator closes).
  */
 void DSKFlush(void) {
-    for (int i = 0;i < DSK_DRIVES;i++) _DSKSave(&disks[i]);
+    for (int i = 0;i < DSK_DRIVES;i++) _DSKSave(&_DSKDrives()[i]);
 }

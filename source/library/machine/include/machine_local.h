@@ -29,6 +29,14 @@ void IOReset(void);
 //
 //      The supervisory 8042 and the keyboard's 8749 (supervisor.c).
 //
+void SUPWriteP2(uint8_t data);                                                      // For supervisor_function.c : the 8042's P2,
+uint8_t SUPReadP1(void);                                                            // what its P1's pins are,
+uint16_t SUPRowColumns(int row);                                                    // and a row of keys (9 bits, low for down).
+void SFNReset(void);                                                                // The two by function (supervisor_function.c).
+void SFNRunLine(void);
+uint8_t SFNHostRead(int a0);
+void SFNHostWrite(int a0,uint8_t data);
+uint8_t *SFNRAM(void);                                                              // The 8042's RAM, for the settings.
 void SUPInitialise(const MCHROMS *roms);                                            // Their ROMs and pins. Once.
 void SUPReset(void);
 void SUPRunLine(void);                                                              // Both, for a scanline.
@@ -146,6 +154,7 @@ void DSKFormat(int drive,int cylinder,int side,const uint8_t *ids,int count,uint
 //
 //      The display processor (video.c).
 //
+void VIDInitialise(void);                                                           // Its memory (before anything else's).
 void VIDReset(uint8_t *videoRAM);                                                   // The registers, and the video RAM.
 void VIDRedraw(void);                                                               // Draw it all again (after the menu).
 void VIDWake(void);                                                                 // Have the lines waiting drawn.

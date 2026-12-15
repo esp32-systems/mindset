@@ -2,14 +2,18 @@
 // *******************************************************************************************
 //
 //      Name :      supervisor.c
-//      Purpose :   The Mindset : the supervisory 8042 and the keyboard's 8749, running their
-//                  own ROMs, and how they are wired : to each other, to the 80186 and to the
-//                  keyboard.
+//      Purpose :   The Mindset : the supervisory 8042 and the keyboard's 8749, how they are
+//                  wired : to each other, to the 80186 and to the keyboard ; and running their
+//                  own ROMs.
 //      Date :      15th December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 //
 // *******************************************************************************************
 // *******************************************************************************************
+//
+//      Usually their ROMs aren't run : supervisor_function.c does what they do, with much less
+//      work. SUPUseROMs(true) runs them (-realroms on the PC), to compare the two. The keys,
+//      INT3, the LEDs and the 80186's ports are here for both.
 //
 //      The wiring (documents/hardware.md, "The Supervisory 8042 and the Keyboard") :
 //
@@ -38,7 +42,8 @@
 //      read of T0 gives the level at the same point of the line in the 8042's time.
 //
 //      The key matrix (the keys at each row and column) is MAME's input list, the Mindset's
-//      keys put on a PC keyboard by position. Those a PC keyboard hasn't : SYS CONFIG is
+//      keys put on a PC keyboard by position, but for CAPS LOCK and SCROLL LOCK : MAME has
+//      them on rows 5 and 9, and the 8749's program reads them on 6 and 10 (16A-178). Those a PC keyboard hasn't : SYS CONFIG is
 //      F11, RESET F12, START right ALT, BREAK right CTRL.
 //
 // *******************************************************************************************
@@ -60,6 +65,7 @@ static MCS48STATE supervisor;                                                   
 static MCS48STATE keyboard;                                                         // The keyboard's 8749 (8048 family)
 static int64_t owedSupervisor,owedKeyboard;                                         // Thousandths of a cycle, carried.
 
+static bool useROMs;                                                                // Run their ROMs, or supervisor_function.c ?
 static uint16_t rowKeys[ROWS];                                                      // Each row's columns, low for a key down
 static uint8_t typedKey,typedShift;                                                 // A key MCHTypeText() has down (0 none),
                                                                                     // and SHIFT or ALT with it.
@@ -98,12 +104,12 @@ static const uint8_t keyMatrix[ROWS][COLUMNS] = {
     { KEY_F1,KEY_F2,KEY_F3,KEY_F4,KEY_F5,KEY_F6,KEY_F7,KEY_F8,0 },
     { KEY_0,KEY_MINUS,KEY_EQUAL,KEY_GRAVE,KEY_BACKSLASH,KEY_INSERT,KEY_PAGEUP,KEY_RIGHTCTRL,0 },   // ... BREAK
     { KEY_TAB,KEY_Q,KEY_W,KEY_E,KEY_R,KEY_T,KEY_Y,KEY_U,0 },
-    { KEY_I,KEY_O,KEY_P,KEY_LEFTBRACE,KEY_RIGHTBRACE,KEY_BACKSPACE,KEY_DELETE,KEY_PAGEDOWN,KEY_CAPSLOCK },
-    { 0,KEY_LEFTCTRL,KEY_A,KEY_S,KEY_D,KEY_F,KEY_G,KEY_H,0 },
+    { KEY_I,KEY_O,KEY_P,KEY_LEFTBRACE,KEY_RIGHTBRACE,KEY_BACKSPACE,KEY_DELETE,KEY_PAGEDOWN,0 },
+    { 0,KEY_LEFTCTRL,KEY_A,KEY_S,KEY_D,KEY_F,KEY_G,KEY_H,KEY_CAPSLOCK },
     { KEY_J,KEY_K,KEY_L,KEY_SEMICOLON,KEY_APOSTROPHE,KEY_ENTER,KEY_HOME,KEY_UP,0 },
     { KEY_END,KEY_LEFTALT,KEY_LEFTSHIFT,KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B,0 },
-    { KEY_N,KEY_M,KEY_COMMA,KEY_DOT,KEY_SLASH,KEY_RIGHTSHIFT,KEY_SYSRQ,KEY_LEFT,KEY_SCROLLLOCK },
-    { KEY_DOWN,KEY_RIGHT,KEY_SPACE,0,0,0,0,0,0 }
+    { KEY_N,KEY_M,KEY_COMMA,KEY_DOT,KEY_SLASH,KEY_RIGHTSHIFT,KEY_SYSRQ,KEY_LEFT,0 },
+    { KEY_DOWN,KEY_RIGHT,KEY_SPACE,0,0,0,0,0,KEY_SCROLLLOCK }
 };
 
 /**
@@ -232,8 +238,11 @@ static bool _SUPSupervisorTest(MCS48STATE *cpu,int pin) {
  */
 static uint8_t _SUPSupervisorRead(MCS48STATE *cpu,int port) {
     (void)cpu;
-    if (port == MCS48_PORT_P1 && gcpInterrupt) return 0x7F;
-    return 0xFF;
+    return (port == MCS48_PORT_P1) ? SUPReadP1() : 0xFF;
+}
+
+uint8_t SUPReadP1(void) {
+    return gcpInterrupt ? 0x7F : 0xFF;
 }
 
 /**
@@ -258,7 +267,10 @@ void SUPSetGCPInterrupt(bool on) {
  */
 static void _SUPSupervisorWrite(MCS48STATE *cpu,int port,uint8_t data) {
     (void)cpu;
-    if (port != MCS48_PORT_P2) return;
+    if (port == MCS48_PORT_P2) SUPWriteP2(data);
+}
+
+void SUPWriteP2(uint8_t data) {
     uint8_t changed = data ^ supervisorP2;
     supervisorP2 = data;
     if (changed & 0x07) {
@@ -286,7 +298,8 @@ bool SUPModuleIDMode(void) {
  */
 uint8_t SUPHostRead(uint16_t port) {
     if (port & 1) return 0xFF;
-    return MCS48HostRead(&supervisor,(port >> 1) & 1);
+    int a0 = (port >> 1) & 1;
+    return useROMs ? MCS48HostRead(&supervisor,a0) : SFNHostRead(a0);
 }
 
 /**
@@ -294,7 +307,8 @@ uint8_t SUPHostRead(uint16_t port) {
  */
 void SUPHostWrite(uint16_t port,uint8_t data) {
     if (port & 1) return;
-    MCS48HostWrite(&supervisor,(port >> 1) & 1,data);
+    int a0 = (port >> 1) & 1;
+    if (useROMs) MCS48HostWrite(&supervisor,a0,data); else SFNHostWrite(a0,data);
 }
 
 // *******************************************************************************************
@@ -308,15 +322,22 @@ void SUPHostWrite(uint16_t port,uint8_t data) {
  *             kept), then the 8042 (which reads them in step).
  */
 void SUPRunLine(void) {
+    if (!useROMs) {
+        SFNRunLine();
+        return;
+    }
     serialStart = serialNow;
     edgeCount = 0;
     keyboardLineStart = keyboard.totalCycles;
-    MCS48Execute(&keyboard,_SUPLineCycles(&owedKeyboard,KEYBOARD_HZ));
+    int wanted = _SUPLineCycles(&owedKeyboard,KEYBOARD_HZ);
+    MCS48Execute(&keyboard,wanted);
     keyboardLineCycles = (uint32_t)(keyboard.totalCycles - keyboardLineStart);
-    if (keyboardLineCycles == 0) keyboardLineCycles = 1;
+    owedKeyboard -= ((int64_t)keyboardLineCycles - wanted) * 1000;                  // (The last instruction may go over : it
+    if (keyboardLineCycles == 0) keyboardLineCycles = 1;                            // comes off the next line.)
     supervisorLineStart = supervisor.totalCycles;
     supervisorLineCycles = (uint32_t)_SUPLineCycles(&owedSupervisor,SUPERVISOR_HZ);
     MCS48Execute(&supervisor,(int)supervisorLineCycles);
+    owedSupervisor -= ((int64_t)(supervisor.totalCycles - supervisorLineStart) - supervisorLineCycles) * 1000;
 }
 
 /**
@@ -327,6 +348,21 @@ static int _SUPLineCycles(int64_t *owed,int64_t hz) {
     int run = (int)(*owed / 1000);
     *owed -= (int64_t)run * 1000;
     return run;
+}
+
+/**
+ * @brief      Run their ROMs, or do as they do without. It takes effect at the next reset, so
+ *             call it before that.
+ */
+void SUPUseROMs(bool on) {
+    useROMs = on;
+}
+
+/**
+ * @brief      The keys of a row : 9 bits, low for a key down.
+ */
+uint16_t SUPRowColumns(int row) {
+    return rowKeys[row];
 }
 
 /**
@@ -375,7 +411,7 @@ static void _SUPRestore(void) {
  * @return     true if the machine must be reset (SHIFT was held at power up).
  */
 bool SUPUpdateSettings(void) {
-    return SETUpdate(supervisor.ram);
+    return SETUpdate(useROMs ? supervisor.ram : SFNRAM());
 }
 
 /**
@@ -392,5 +428,5 @@ void SUPReset(void) {
     edgeCount = 0;
     gcpInterrupt = false;
     P186SetInput(3,false);
-    _SUPRestore();
+    if (useROMs) _SUPRestore(); else SFNReset();
 }

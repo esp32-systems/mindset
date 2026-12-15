@@ -124,6 +124,7 @@ SYS CONFIG changes the first five. Holding SHIFT down as the Mindset starts igno
 | `-screenshot <file>` | With `-seconds`, save the screen then (a PPM file) |
 | `-wav <file>` | Record the sound |
 | `-noconfig` | Take no notice of `mindset.cfg` |
+| `-realroms` | Run the supervisory and keyboard processors' own ROMs, rather than code that does what they do (slower : for comparing them) |
 
 `build/mindset --help` has the rest.
 

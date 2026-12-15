@@ -339,7 +339,7 @@ its timing. The emulator does the work itself, when DOS asks for sectors.
 - Done when: DOS has a drive C with no CONFIG.SYS, it starts from it with no floppy, files
   copied to it are there after a restart and can be read by the PC, and programs run from it.
 
-### 16. Replacing the supervisory and keyboard processors
+### 16. Replacing the supervisory and keyboard processors (done)
 
 Done only after DOS and the applications run (stage 12), when the real ROMs
 have shown what they do. The two go together: with both replaced, the serial
@@ -359,9 +359,9 @@ line between them is no longer needed, and the only interface left is the
   keys from the host keyboard as the codes the 80186 expects (Appendix C); the
   mouse and joystick from USB directly; the clock from the host; the LEDs,
   module ID mode and INT3; the FDC interrupt path; power control.
-- **Keep both.** A build option chooses the real ROMs or the replacement, so they
-  can be compared on the same input; the logs from the first must match the
-  second.
+- **Keep both.** An option, `-realroms` (decided : at run time, not a build option),
+  runs the real ROMs instead of the replacement, so they can be compared on the same
+  input; the logs from the first must match the second.
 - Gains: no keyboard ROM needed, less processor time on the board, and simpler
   input handling. If the comparison shows differences that cannot be explained,
   the real ROMs stay the default.

@@ -186,6 +186,7 @@ int MAINPROGRAM(void) {
         .keyboard = keyboardRom,.keyboardSize = keyboardRom_size,
         .sound = soundRom
     };
+    SUPUseROMs(_Flag("-realroms"));
     MCHInitialise(&roms);
     const char *wave = _Option("-wav");                                             // -wav : the sound, in a file too.
     if (wave != NULL) MCHRecordSound(wave);

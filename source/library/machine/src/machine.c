@@ -430,6 +430,7 @@ int MCHScanline(void) { return scanline; }
  */
 void MCHInitialise(const MCHROMS *roms) {
     ram = malloc(RAM_SIZE);vram = COMFastMemory(VRAM_SIZE);rom = COMFastMemory(ROM_SIZE);
+    VIDInitialise();                                                                // (Its queue in the fast RAM too.)
     openBus = malloc(PAGE_SIZE);sink = malloc(PAGE_SIZE);
     if (ram == NULL || vram == NULL || rom == NULL || openBus == NULL || sink == NULL) ERROR("No memory for the Mindset");
     memset(ram,0,RAM_SIZE);memset(vram,0,VRAM_SIZE);

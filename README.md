@@ -8,7 +8,7 @@ MS-DOS 2.00 and 2.11, GW-BASIC, Lumena, Designer, PC Paintbrush and the game Vyp
 
 | | |
 | :-: | --- |
-| **The machine** | 256K, two floppy drives and the stereo sound module. The BIOS, the supervisory processor and the keyboard processor run their real ROMs. |
+| **The machine** | 256K, two floppy drives and the stereo sound module. The BIOS runs its real ROM; the supervisory and keyboard processors are done by what their ROMs do (their ROMs can be run instead). |
 | **Disk images, not disks** | ImageDisk files (`.imd`) or plain images (`.img`), from the SD card, or a directory on the PC. What is written to a disk is in its file a couple of seconds later. |
 | **Hard disks** | A directory on the SD card is drive C, its files ordinary ones. MS-DOS 2.11 starts from it. |
 | **Cartridges** | ROM, and battery backed RAM kept in a file. `makecart.py` makes a ROM cartridge from a program. |

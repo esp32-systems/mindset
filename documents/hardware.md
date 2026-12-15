@@ -510,6 +510,63 @@ the module's as right.
   changes with where in the scanline they fell (`supervisor.c`).
 - At start up the supervisory 8042 turns the red LED on.
 
+### What passes between them
+
+Read from the two ROMs (`documents/disassembly`, the addresses below are theirs) and
+checked by running them : `supervisor_function.c` does the same without them (stage 16;
+`-realroms` runs the ROMs instead).
+
+**The 80186 and the 8042.** The status (8282, read) : bit 0 a reply is waiting (OBF),
+bit 1 the 8042 hasn't taken the last write yet (IBF), bit 3 (F1) set by a command with
+bit 6 set and left so, bit 4 the time is about to change (the last tick of a second),
+bit 5 a byte from the keyboard is in RAM 2C, bit 6 the alarm has gone off. INT3 is
+asserted while bit 5 or 6 is set. Commands (8282, written) :
+
+| Command | What |
+| --- | --- |
+| 00-3F | Bits 1-0 : 0 reply P1 (ANDed with its pins), 1 P2, 2 and 3 the FDC's interrupt (0 if it is asserted, else 1). Data written next (8280) goes to P1 (bit 0 clear) or P2 |
+| 40, 41 | The key (40) or the alarm (41) has been taken : its status bit is cleared, and INT3 ends when neither is set |
+| 60 | (Bits 6 and 5 set) turn the power off |
+| 80-BF | Reply the RAM at the command + 20H (7 bits) ; data written next goes there |
+
+The 8042 has no buffer : each byte from the keyboard is put in RAM 2C, sets status bit
+5 and asserts INT3, whether the last was read or not. Bytes it keeps for itself : **70**
+(the keyboard has started) turns the power on a second later, **7E** (the on/off
+switch) turns it off. **6x** starts a mouse report, and the 4 bytes after it are passed
+on whatever they are.
+
+**The keyboard 8749.** Everything is done in its timer's interrupt, a tick : its timer
+starts again 6 cycles into a tick and overflows 800 later, so ticks are 806 or 807
+machine cycles apart (806.68 on average, 2.02ms at 6MHz), more when a tick takes
+longer than that. It counts ticks, and :
+
+- **Every 6** (100-1A6) it reads the 11 rows. In each row that has changed, new keys
+  (pressed) then keys let go (released) give codes from its table (page 3, 300-352 :
+  row x 8 + column), released ones + 80H. It doesn't start the count from column 0
+  for each, but goes on from the last key it gave, so a row with both gives wrong
+  codes for the releases, and can move the rest of the rows' codes on one. The real
+  one does this, so the emulator does too.
+- **Ghosts** (1A7) : a row with new keys that shares two or more columns with another
+  row's keys has none taken (three keys at a rectangle's corners look like four).
+- **The locks** : CAPS LOCK and SCROLL LOCK are read on the ninth column (T1) of rows 6
+  and 10, and give 3A and 46 (+80H up) as they change.
+- **Every 10** (236-2A7) it reads the two connectors, and sends five bytes if they
+  are new (see below).
+- **Every 2** (372-3A5) it sends the next byte waiting : the serial line, above, takes
+  about 720 cycles.
+- **Every tick** (359) the last key pressed counts down to its repeat : 255 ticks, then
+  every 25 (0.5s, then 20 a second). Letting it go stops it.
+- Bytes wait in a ring of 20 (RAM 20-33). If keys fill it, it is emptied and one FF
+  is sent instead (13F).
+- As it starts it sends 70 to say so (the ring is filled with 19 of them), and as its
+  line goes from high to low then, the 8042 takes it for a byte : a 0 first.
+
+**Timing, and the one difference.** The 8042 looks for a start bit only between the
+80186's commands (JNT0 at 101, 121, ... and 278). A byte that starts while it is
+answering a run of commands (reading the clock is 16) is lost, or misread as FF. The
+replacement takes every byte, so it never loses one; otherwise the 80186 sees the same
+bytes, in the same order, within a millisecond of the same time.
+
 ### The mouse and the joysticks
 
 The keyboard has two connectors, read alike (the 8749's ROM, 236-298, about 50

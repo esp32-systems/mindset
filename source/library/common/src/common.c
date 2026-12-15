@@ -10,6 +10,7 @@
 // *******************************************************************************************
 
 #include <stdarg.h>
+#include <stdio.h>
 #include "common_module.h"
 #include "common_module_local.h"
 #include "freertos/FreeRTOS.h"
@@ -243,7 +244,11 @@ void COMFinishWorker(void) {
  */
 void *COMFastMemory(uint32_t size) {
     void *p = heap_caps_malloc(size,MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    return (p != NULL) ? p : malloc(size);
+    if (p != NULL) return p;
+    printf("Fast memory : no room for %u bytes in internal RAM (%u free, %u in one piece), so in PSRAM\n",
+           (unsigned)size,(unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));         // (Everything using it is slower.)
+    return malloc(size);
 }
 
 /**

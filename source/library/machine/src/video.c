@@ -459,17 +459,24 @@ void VIDRedraw(void) {
 }
 
 /**
+ * @brief      Start : the memory the display needs, and the board's second core to draw it.
+ *             Called before anything else wants the internal RAM (the SD card takes 30K of
+ *             it as it is first used), so that the queue, which both cores use on every
+ *             line, is in the fast part of it, not the low power RAM.
+ */
+void VIDInitialise(void) {
+    shadow = malloc(SHADOW_LINES * SHADOW_BYTES);
+    queue = COMFastMemory(QUEUE_LINES * sizeof(DRAWLINE));
+    if (shadow == NULL || queue == NULL) ERROR("No memory for the display");
+    hasWorker = COMStartWorker(_VIDWorker);
+}
+
+/**
  * @brief      Start : the video RAM to read, and the registers as at power on (all 0 :
  *             the first frame buffer, 640 x 200, 2 bits a pixel).
  */
 void VIDReset(uint8_t *videoRAM) {
     vram = videoRAM;
-    if (shadow == NULL) {                                                           // The first time.
-        shadow = malloc(SHADOW_LINES * SHADOW_BYTES);
-        queue = COMFastMemory(QUEUE_LINES * sizeof(DRAWLINE));
-        if (shadow == NULL || queue == NULL) ERROR("No memory for the display");
-        hasWorker = COMStartWorker(_VIDWorker);
-    }
     stamp++;
     control = screenPosition = interruptPosition = 0;
     paletteIndex = borderIndex = 0;

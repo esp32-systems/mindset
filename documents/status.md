@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 15.
+Last updated: 15th December 2026, after stage 16.
 
 ## Done
 
@@ -26,6 +26,7 @@ Last updated: 15th December 2026, after stage 15.
 | 13 | `dosdisk.py`, and `control.py`'s DOS disks and `run`; the README, install, getting started and limits documents | `d447cd9` |
 | 14 | Cartridges : ROM, RAM and both; `makecart.py` | `0a9d5d4` |
 | 15 | Hard disks : directories of the storage as drives C to F, through a trap in a patched BIOS | `fd2e686` |
+| 16 | The supervisory and keyboard processors by function (`-realroms` runs their ROMs); the board's internal RAM sorted out | |
 
 ### Stage 1 in detail
 
@@ -371,7 +372,7 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 12**, the board : its speed, and what can move to core 1.
+**Stage 17**, VisiOn, which has its own plan, `plangui.md` (its work in `vision/`).
 
 The supervisory 8042 starts with valid settings, Monitor chosen unless `mindset.cfg` says
 otherwise, so the BIOS no longer stops at the SYS CONFIG screen : it shows its MINDSET logo, or boots the
@@ -444,7 +445,7 @@ python3 source/scripts/tracecompare.py compare mame.txt ours.txt
 
 All in `plan.md`'s Decisions; in short : sound is emulated by function (a
 synthesiser, not the sound 8042's ROM); the supervisory and keyboard processors
-run their real ROMs, replacing them together is stage 16; the full machine
+are done by function since stage 16 (`-realroms` runs their ROMs); the full machine
 (256K, two floppies, stereo module); IMD disks read directly; the IBM
 trap kept as stage 8.
 
@@ -548,6 +549,44 @@ and Vyper were also checked by the user.
 - DIR takes about 10 seconds for 76 files, on C as on a floppy : DOS's text goes to a copy of an
   IBM PC's screen at B8000, and the BIOS compares its 2,000 characters with the last ones every
   frame and draws each one changed with the GCP (F800:55E0), which a scroll makes nearly all.
+
+## Stage 16 in detail
+
+- `library/machine/src/supervisor_function.c` does what the supervisory 8042 and the
+  keyboard 8749 do, written from their ROMs : the commands, the status and INT3, the
+  clock, the alarm and the power ; the 8749's ticks, keys, ghosts, locks, repeat, ring
+  and mice. The protocol is in `hardware.md` (What passes between them).
+  `supervisor.c` runs it, or the two ROMs on the MCS-48 core with `-realroms`
+  (`SUPUseROMs`, before `MCHInitialise`).
+- **Its timing is the 8749's.** Each path through the 8749's program always takes the
+  same cycles, and these are counted (`C_xxx`), so ticks and bytes come when its would.
+  A tick every 806.683 cycles on average (806 or 807). Checked in lock step with the
+  ROM for 30,000 ticks at a time, keys, locks and the connectors changing at random :
+  the same cycles every tick, and the same ring, keys, repeat, locks and mice.
+- Found on the way, and copied, as the 8749 does them : the key count runs on from row
+  to row (so a row with keys pressed and released gives wrong codes) ; past its table
+  it reads the program's own bytes as codes. The key matrix had CAPS LOCK and SCROLL
+  LOCK in rows 5 and 9 (MAME) : the 8749 reads them in rows 6 and 10.
+- **Compared as a whole** (both versions, the same keys, mice and buttons, applied as
+  each reads the mice, and the 80186's side read as the BIOS does, with the clock read
+  now and then) : at ordinary rates the 80186 sees the same bytes, within about 30
+  lines (2ms). The one difference : the real 8042 loses a byte that starts while it is
+  answering the 13 RAM and 3 port commands of a clock read (it looks for a start bit
+  only between commands) ; the replacement doesn't. Not copied, as it loses keys.
+- DOS, SYS CONFIG and Lumena (the mouse) give the same screens with either.
+- **Speed.** On the PC 22% less time over all (two minutes of the Mindset's time in
+  1.68s, against 2.16s). On the board Vyper's busy scenes take 48-70% of core 0,
+  against 65-88% with the ROMs ; 300 frames in 4.99-5.00s either way.
+- **The board had become slow at stage 15** (Vyper : 300 frames in 9-12s), the PC not
+  at all. The first use of the SD card takes 30K of the internal RAM, and since stage 15
+  that is in `MCHReset` (the hard disks), before the display's first reset allocated
+  its queue : so the queue, used on every line by both cores, went into the slow low
+  power RAM (0x501xxxxx), which `heap_caps` counts as internal. Now :
+  - the display's memory is allocated in `MCHInitialise` (`VIDInitialise`), first ;
+  - the floppy drives' tables, 132K, were a static, in internal RAM : they are now in
+    PSRAM (`disk.c`, `_DSKDrives`), read only as a sector is. Without that the SD card's
+    DMA had no room (`gdma_new_link_list ... no mem`) ;
+  - `COMFastMemory` says so on the console when it has to use the PSRAM.
 
 ## Things to know
 

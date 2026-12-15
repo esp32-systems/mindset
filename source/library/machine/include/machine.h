@@ -35,6 +35,8 @@ typedef struct _MachineROMs {
 #define MCH_CYCLES_PER_FRAME (MCH_CPU_HZ / MCH_FRAMES_PER_SECOND)                   // 100,000
 
 void MCHInitialise(const MCHROMS *roms);                                            // Once : the memory, the ROMs.
+void SUPUseROMs(bool on);                                                           // Run the supervisory and keyboard processors'
+                                                                                    // ROMs (before the reset), or do as they do.
 void MCHReset(void);                                                                // As the reset button.
 void MCHRunFrame(void);                                                             // A 60th of a second.
 int MCHRun(int cycles);                                                             // 80186 cycles, the rest in step ;
