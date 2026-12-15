@@ -1,2 +1,5 @@
-# Made from documents/roms/bios-1.7.rom by the Makefile.
+# Made from documents/roms by the Makefile.
 bios_rom.c
+supervisor_rom.c
+keyboard_rom.c
+sound_rom.c

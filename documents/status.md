@@ -30,6 +30,15 @@ Last updated: 15th December 2026, after stage 1 (commit `fbcc6a1`).
   the PC, measured in the BIOS's polling loops.
 - The BIOS stops waiting for the supervisory 8042 (status port 8282).
 
+## Disassemblies
+
+`documents/disassembly` has straight disassemblies of the four ROMs (the BIOS, and
+the supervisory, keyboard and sound processors'), made by the emulator's own
+disassemblers : `build/mindset -headless -listing documents/disassembly`. Tables and
+text in the ROMs show as instructions too. They are the starting point for the
+commented disassemblies the later stages need (the 8042 protocol, the GCP calls,
+the trap handler, the sound processor's interface).
+
 ## Next
 
 **Stage 2 : the MCS-48 core** (8042 with the UPI-41 interface, 8749), and its

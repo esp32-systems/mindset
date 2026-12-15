@@ -15,14 +15,23 @@
 include ../../environment/system.make
 APPNAME = mindset
 #
-#       The BIOS is built in, as a C array (biosRom) made from documents/roms/bios-1.7.rom
-#       (the two 16K EPROMs, U60 and U59, combined : see documents/hardware.md).
+#       The ROMs are built in, as C arrays made from documents/roms by bin2c.py : the BIOS
+#       (biosRom : the two 16K EPROMs, U60 and U59, combined, see documents/hardware.md),
+#       the supervisory 8042's (supervisorRom), the keyboard 8749's (keyboardRom) and the
+#       sound 8042's (soundRom : only disassembled, as the sound is emulated by function).
 #
-ROMSOURCE = $(CURDIR)/bios_rom.c
-RUNDEPS = $(ROMSOURCE)
+ROMDIR = $(ROOTDIR)../documents/roms
+ROMSOURCES = $(CURDIR)/bios_rom.c $(CURDIR)/supervisor_rom.c $(CURDIR)/keyboard_rom.c $(CURDIR)/sound_rom.c
+RUNDEPS = $(ROMSOURCES)
 include $(BUILDENVDIR)board.make
 
-$(ROMSOURCE): $(ROOTDIR)../documents/roms/bios-1.7.rom $(ROOTDIR)scripts/bin2c.py
+$(CURDIR)/bios_rom.c: $(ROMDIR)/bios-1.7.rom $(ROOTDIR)scripts/bin2c.py
 	$(PYTHON) $(ROOTDIR)scripts/bin2c.py $< $@ biosRom
+$(CURDIR)/supervisor_rom.c: $(ROMDIR)/supervisor-8042.rom $(ROOTDIR)scripts/bin2c.py
+	$(PYTHON) $(ROOTDIR)scripts/bin2c.py $< $@ supervisorRom
+$(CURDIR)/keyboard_rom.c: $(ROMDIR)/keyboard-8749-3.0.rom $(ROOTDIR)scripts/bin2c.py
+	$(PYTHON) $(ROOTDIR)scripts/bin2c.py $< $@ keyboardRom
+$(CURDIR)/sound_rom.c: $(ROMDIR)/sound-8042.rom $(ROOTDIR)scripts/bin2c.py
+	$(PYTHON) $(ROOTDIR)scripts/bin2c.py $< $@ soundRom
 
-prepare: $(ROMSOURCE)
+prepare: $(ROMSOURCES)

@@ -18,7 +18,7 @@
 #       The Mindset's own parts (the 80186, the MCS-48s, the machine, its display, the GCP
 #       and the floppy controller) are added here as they are written.
 #
-set(LIBRARY_PARTS common display usb keyboard hid sound storage cpu80186)
+set(LIBRARY_PARTS common display usb keyboard hid sound storage cpu80186 mcs48)
 
 set(LIBRARY_SOURCES "")
 set(LIBRARY_INCLUDES include)

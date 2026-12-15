@@ -16,6 +16,7 @@
 
 #include "mindset.h"
 #include "cpu80186.h"
+#include "listing.h"
 
 extern const uint8_t biosRom[];                                                     // bios_rom.c, made from
 extern const uint32_t biosRom_size;                                                 // documents/roms/bios-1.7.rom.
@@ -228,6 +229,14 @@ int MAINPROGRAM(void) {
     memset(ram,0,RAM_SIZE);memset(vram,0,VRAM_SIZE);
     LOG("BIOS %u bytes",(unsigned)biosRom_size);
 
+    #ifdef RUNTIME
+    for (int i = 0;i + 1 < COMArgumentCount();i++) {                                // -listing <dir> : the disassemblies,
+        if (strcmp(COMArgument(i),"-listing") == 0) {                               // and stop.
+            ListingWrite(COMArgument(i + 1));
+            return 0;
+        }
+    }
+    #endif
     OpenReplay();                                                                   // -replay, if given.
     CPU86Reset();                                                                   // CS:IP = FFFF:0000
     int traceCount = TraceCount();

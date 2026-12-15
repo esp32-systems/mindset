@@ -2,3 +2,5 @@
                    layout of MAME's debugger trace (to compare the two), then run on
   -replay <file>   give IN the values MAME read, from a file made by
                    scripts/tracecompare.py, so the two can be compared further
+  -listing <dir>   write disassemblies of the four ROMs (the BIOS, the supervisory,
+                   keyboard and sound processors') to that directory, and stop
