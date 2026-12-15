@@ -1056,6 +1056,7 @@ int HRDTrap(uint8_t opcode) {
         return CALL_CYCLES;
     }
     if ((cpu86.r.w[CPU86_DX] & 0x80) == 0) return 0;                                // A floppy drive : go on.
+    MCHDiskUsed();                                                                  // (Run flat out a while : main.c.)
 
     uint32_t transferred = 0;
     lastStatus = _HRDCall(&transferred);

@@ -366,6 +366,7 @@ static void _FDCExecute(void) {
 static void _FDCCommand(void) {
     uint8_t op = command[0] & 0x1F;
     int unit = command[1] & 3;
+    MCHDiskUsed();                                                                  // (Run flat out a while : main.c.)
     switch (op) {
         case CMD_SPECIFY:
             stepMs = 16 - (command[1] >> 4);                                        // SRT : (16 - n) ms a step.

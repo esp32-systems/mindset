@@ -115,7 +115,7 @@ SYS CONFIG changes the first five. Holding SHIFT down as the Mindset starts igno
 | `-disk0 <file>`, `-disk1 <file>` | The disks in drives A and B |
 | (a directory `hd0` in that) | Drive C (above) |
 | `-cart1 <file>`, `-cart2 <file>` | The cartridges in slots 1 and 2 |
-| `-fast` | Flat out, rather than at the Mindset's speed |
+| `-fast` | Flat out, rather than at the Mindset's speed (it is anyway, on the PC and the board, while a disk is being used) |
 | `-debug` | Start stopped, in the debugger |
 | `-control` | Let `control.py` connect (TCP port 6565) |
 | `-type <text>`, `-typedelay <s>` | Type that, after that many seconds (60 if not given) |

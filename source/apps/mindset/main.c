@@ -24,6 +24,9 @@
 //          -type <text>     Type on the keyboard (\n is RETURN), after -typedelay
 //                           seconds of machine time (60 if it isn't given)
 //
+//      While a disk is being used (MCHDiskBusy : the 8272, or the hard disk, in the last half
+//      second of the Mindset's time) it runs flat out, as -fast, on the PC and the board.
+//
 //      Every five seconds it logs how busy it is (the share of real time spent running the
 //      machine), where the 80186 is, and the I/O done (MCHLogIOSummary) : what the BIOS is
 //      waiting on, until the devices are written.
@@ -215,8 +218,9 @@ int MAINPROGRAM(void) {
         CTLUpdate();                                                                // Commands from the PC (control.py)
         bool stopped = MENUUpdate() || CTLIsPaused();                               // The menu (F12) open, or paused.
         uint64_t now = COMClockMicroseconds();
-        if (fast || stopped) next = now;                                            // Flat out : no waiting. (Stopped :
-        if (now >= next && !stopped) {                                              // none, and no frames.)
+        if (fast || stopped || MCHDiskBusy()) next = now;                           // Flat out : no waiting, also while a
+        if (now >= next && !stopped) {                                              // disk is used. (Stopped : none, and
+                                                                                    // no frames.)
             if (now - next > 10 * FRAME_US) next = now;                             // Too far behind : catch up.
             next += FRAME_US;
             MCHRunFrame();

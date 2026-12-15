@@ -378,7 +378,8 @@ work in `vision/` off the repository's root. It has its own plan : `plangui.md`.
 
 - RS-232 module (an 8250) on the UEXT connector / a TCP port.
 - Parallel printer module to a file.
-- Flat out mode (perhaps only while a disk is being used : see `status.md`, Disk speed).
+- Flat out mode (perhaps only while a disk is being used : see `status.md`, Disk speed). (done : flat out
+  while a disk is used, on the PC and the board)
 - Consider a 640 x 480 display mode on the board (HDMI) in place of 1280 x 720 :
   the 640 x 400 picture one row a line, with 40 black rows above and below. Less
   to draw and no uneven 3-row scaling of the 400 line modes; check monitors and

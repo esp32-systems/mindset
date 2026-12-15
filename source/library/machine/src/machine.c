@@ -201,6 +201,14 @@ static int64_t owed86;                                                          
 static int lineLeft;                                                                // 80186 cycles left in this line
 static int scanline;                                                                // The line (0-261)
 static uint32_t frameCount;                                                         // Frames since the reset
+static uint32_t diskUntil;                                                          // A disk was used : busy until this frame
+
+//
+//      A disk counts as busy for this long after it was last used (half a second of the
+//      Mindset's time) : the gaps between DOS's commands to the 8272, while it works out
+//      what to read next, are much shorter, so a whole load is run flat out.
+//
+#define DISK_BUSY_FRAMES    (MCH_FRAMES_PER_SECOND / 2)
 
 /**
  * @brief      A CPU's cycles for the next scanline, the fraction carried.
@@ -414,6 +422,20 @@ void MCHRunFrame(void) {
 }
 
 uint32_t MCHFrameCount(void) { return frameCount; }
+
+/**
+ * @brief      A disk has been used (a command to the 8272, or the hard disk's trap) :
+ *             MCHDiskBusy() is true for the next DISK_BUSY_FRAMES.
+ */
+void MCHDiskUsed(void) { diskUntil = frameCount + DISK_BUSY_FRAMES; }
+
+/**
+ * @return     true if a disk has been used in the last half second of the Mindset's time.
+ *             main.c then runs flat out, not in real time : loading is slow on a Mindset
+ *             (the 8272's seeks and the BIOS's and DOS's waits), and needs nothing in real
+ *             time. The Mindset itself runs just the same, only sooner.
+ */
+bool MCHDiskBusy(void) { return frameCount < diskUntil; }
 int MCHScanline(void) { return scanline; }
 
 // *******************************************************************************************
@@ -459,7 +481,7 @@ void MCHReset(void) {
     SUPReset();
     IOReset();
     owed86 = 0;
-    scanline = 0;frameCount = 0;
+    scanline = 0;frameCount = 0;diskUntil = 0;
     lineLeft = _MCHLineCycles(&owed86,MCH_CPU_HZ);
     VIDReset(vram);
     GCPReset();

@@ -46,6 +46,7 @@ uint8_t MCHPeek(uint32_t address);                                              
 void MCHPoke(uint32_t address,uint8_t data);                                        // (Writes to ROM are lost.)
 uint64_t MCHCyclesNow(void);                                                        // 80186 cycles since the reset.
 uint32_t MCHFrameCount(void);                                                       // Frames since the reset.
+bool MCHDiskBusy(void);                                                             // A disk used just now : run flat out.
 int MCHScanline(void);                                                              // The line being run (0-261).
 
 void MCHSetReplay(const char *file);                                                // -replay : MAME's IN values.

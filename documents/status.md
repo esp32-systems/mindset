@@ -284,6 +284,12 @@ Last updated: 15th December 2026, after stage 16.
   delays (seeks, head load) taken out, 8.2. The rest is the BIOS's and DOS's own code
   and waits, so only running the whole machine faster would help : easy on the PC
   (about 35 times), but the board is 73% busy, so at most 1.4 times there.
+  **Now done** (stage 18) : while a disk is used (a command to the 8272, or the hard
+  disk's trap, in the last half second of the Mindset's time : `MCHDiskUsed()` /
+  `MCHDiskBusy()`) `main.c` runs flat out. The Mindset runs just the same, only sooner
+  (the sound's queue drops what it can't take). Booting DOS 2.11 from a floppy, 20
+  seconds of the Mindset's time take 13.7 on the PC ; on the board loading runs at 2.3
+  times real time (5 seconds in 2.2), more than the guess, as little is drawn then.
 
 ### Stage 9 in detail
 

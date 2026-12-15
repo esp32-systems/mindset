@@ -132,6 +132,7 @@ void AUDModuleWrite(uint16_t port,uint8_t data);
 #define INT0_FDC    (0)
 #define INT0_TRAP   (1)
 void MCHSetDRQ1(int source,bool on);
+void MCHDiskUsed(void);                                                             // A disk used : MCHDiskBusy() for a while.
 void MCHSetINT0(int source,bool on);
 
 void HRDReset(uint8_t *bios);                                                       // Find the hard disks, patch the BIOS.
