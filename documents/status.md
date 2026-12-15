@@ -387,12 +387,19 @@ board, but Calc has problems there, so it is an option only. Calc and Graph work
 200. Set up by `vision/tools/install.py` ; `plangui.md` has what is done and what is next
 (the applications, step 5).
 
-**Stage 18**, GEM Desktop, is planned (`plan.md`) : not started.
+**Stage 18**, GEM Desktop, is planned (`plan.md`) : not started. GEM 1.1 or 1.2 from
+floppies, its CGA driver through the IBM trap ; to find first, how it reads the mouse (an
+INT 33H driver would let VisiOn's `MOUSE.COM` do). Code may be copied from FreeGEM : it is
+GPL and the repository MIT, so the GEM work goes in a directory of its own, with its
+licence file.
 
 **Stage 19**, the extras (stage 18 until GEM was put before it), alongside. Done : flat out while a disk is used (`94099ea`).
 Tried and taken back, at the user's word : the board's HDMI at 640 x 480 (24MHz, 762 x 525,
 59.99Hz : it built and the bridge took it, but it is not wanted). Not to do : making the IBM
-trap an IBM keyboard (INT 9, port 60H), which booters such as MS Flight Simulator need.
+trap an IBM keyboard (INT 9, port 60H), which booters such as MS Flight Simulator need :
+2.1 (its own copy protected `.imd`, 1024 byte sectors 65H-69H) and 2.14 (`software/fs20.imd`,
+untracked, made from a cracked 1.44M `.img` : 40 cylinders, 10 sectors of 512) both boot and
+draw their panel, then wait for a key from their own INT 9 handler, which never comes.
 
 Under way : **the RS-232 module**. Nothing written yet ; what is known, so far :
 
