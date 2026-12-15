@@ -49,6 +49,8 @@ void SUPSetGCPInterrupt(bool on);                                               
 //
 void GCPReset(void);
 void GCPWrite(uint16_t port,uint8_t data);                                          // 8300 : start, 8340 : clear the interrupt.
+uint32_t GCPCyclesToDone(uint64_t now);                                             // 80186 cycles to the end of the transfer.
+void GCPSync(uint64_t now);                                                         // End it, if it is time.
 uint8_t GCPRead(uint16_t port);                                                     // (Reads nothing : FF.)
 
 //

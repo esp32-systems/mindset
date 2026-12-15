@@ -296,14 +296,17 @@ Last updated: 15th December 2026, after stage 9.
 - Not compared by ear with MAME.
 - The queue doesn't run dry on the PC's sound device, nor on the board while the board
   keeps up (78% busy at the BIOS's screen).
-- **Vyper's busy scenes are too slow on the board** : 5 seconds take 6.2 to 7.3, so the
+- **Vyper's busy scenes are too slow on the board** : 5 seconds took 6.2 to 7.3, so the
   sound has gaps. With no sound made they take 6.2 to 7.2, so the sound costs 2-3% and
-  isn't the cause. Left for stage 12.
+  isn't the cause. (5.4 to 6.3 now that transfers take time.) Left for stage 12.
 - A video of Vyper, https://www.youtube.com/watch?v=0Lw61udxsXU, is of MAME 0.213 (its
   description says), so it shows how it looks and sounds there, not the real speed. One of
   a real machine, https://www.facebook.com/groups/retrocomputers/posts/2720565231306674/,
-  shows that Vyper runs too fast here at full speed, and that an RGB monitor's colours are
-  different (`hardware.md`, The GCP and How long a transfer takes).
+  showed that Vyper ran too fast here, and that an RGB monitor's colours are different.
+- **Both then put right** : GCP transfers take time (`gcp.c`, and WAIT in the 80186 core),
+  so Vyper's opening is at about the real speed ; and with Monitor chosen on the SYS CONFIG
+  screen (SPACE), the colours are the monitor's (`video.c`). 4-Point, Lumena, the POP demo
+  and the diagnostics still start ; Designer was not tried again.
 - `-wav <file>` records the sound, with `-headless` too.
 
 ## Disassemblies

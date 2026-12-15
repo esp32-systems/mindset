@@ -30,11 +30,12 @@ as stages are done.
 | The GCP's interrupt | None (0005 and 0101 only; 0007 and 0103 do nothing) | Global mode bit 1 : when done, INT3 and the 8042's P1 bit 7 low, until port 8340 is written. 0007 / 0103 transfer too. |
 | The 80186's instruction timings | MAME's | Intel's data sheet : the BIOS's CPU timing loop (F800:00D5) ends 2 passes in 10,300 later here (0.02%). One of the two has an instruction's cycles wrong. |
 | The sound 8042 | Runs its ROM | Does what the ROM does (`csp.c`), without running it. Its output is the average of the voices over each loop, with any steady level taken off. |
+| How long a GCP transfer takes | No time | 10 cycles of the 80186 a word, fitted to a video of a real Mindset (`hardware.md`) ; the TEST pin (WAIT) is its busy line. |
+| An RGB monitor | Not there : when the BIOS is set to a monitor, the colours are wrong | Its 16 colours, when the BIOS is set to one. |
 
 ## Not written yet (stubs : reads FF, writes lost, logged)
 
 | What | Stage |
 | --- | --- |
-| The time a GCP transfer takes (it is instant, so Vyper's opening runs about 1.6 times too fast : `hardware.md`) | later |
-| The colours of an RGB monitor (the palette's bits 12-15), and the border : only a television's colours are shown, as MAME | later |
+| The border : it is black | later |
 | The module bays (8080-81FF) other than the stereo module, the mouse and the joystick (the 8749 reads no movement and nothing pressed) | 10 |

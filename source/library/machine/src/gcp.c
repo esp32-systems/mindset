@@ -15,8 +15,14 @@
 //      (the BIOS waits for bit 9), and bit 10 if it found a collision. All the GCP's words are big endian : the first byte is the high
 //      one. See documents/hardware.md for the block and the mode bits.
 //
-//      Here the transfer is done at once, when 8300 is written : the GCP's own time is
-//      not yet counted.
+//      Here the words are all moved at once, when 8300 is written, but the GCP is then busy
+//      for as long as it would have taken : the status, the interrupt and the 80186's TEST
+//      pin (which the BIOS waits on with WAIT, so it must be the GCP's busy line) come at the
+//      end of that. The 80186 runs on meanwhile.
+//
+//      How long is an estimate : the words read and written, times CYCLES_PER_ACCESS. That
+//      was chosen so that Vyper's opening has the frame rate it has in a video of a real
+//      Mindset, to about 1 part in 8 at the worst (documents/hardware.md).
 //
 //      How a transfer is thought of here (the normal, bit by bit, case) : the source and
 //      the destination are each a stream of bits, read from the top bit of each word down
@@ -39,8 +45,7 @@
 //
 //      Right to left and collision detection are worked out from the BIOS (see their
 //      functions) ; MAME leaves them out. Clipping is the BIOS's own work (F800:42E0),
-//      not the GCP's. The interrupt is worked out from the BIOS too (GCPWrite). Not yet :
-//      how long a transfer takes.
+//      not the GCP's. The interrupt is worked out from the BIOS too (GCPWrite).
 //
 // *******************************************************************************************
 // *******************************************************************************************
@@ -60,6 +65,10 @@
 #define GLOBAL_INTERRUPT    (0x0002)                                                // Global mode bit 1 : interrupt when
                                                                                     // done (the BIOS's SET COLLISION/CLIP/
                                                                                     // DONE DETECT toggles it, F800:3E07).
+#define SETUP_ACCESSES      (20)                                                    // To start : the command area, the 14
+                                                                                    // words of the block, and the status.
+#define CYCLES_PER_ACCESS   (10)                                                    // 80186 cycles a word read or written.
+
 #define PORT_START          (0x8300)
 #define PORT_CLEAR          (0x8340)                                                // Clears the interrupt (F800:1534).
 
@@ -87,6 +96,11 @@ typedef struct _GCPBlock {                                                      
 
 static uint32_t started;                                                            // Transfers started, for the log.
 static uint32_t unknownModes;                                                       // Global modes not known, logged.
+
+static bool running;                                                                // A transfer is going on,
+static uint64_t doneAt;                                                             // until this 80186 cycle : then
+static uint8_t doneStatus;                                                          // these bits go in the status,
+static bool doneInterrupt;                                                          // and it interrupts.
 
 // *******************************************************************************************
 //
@@ -349,9 +363,21 @@ static bool _GCPNormal(const GCPBLOCK *block) {
 }
 
 /**
+ * @brief      How many words a transfer reads and writes : how long it takes. (See the top.)
+ */
+static int _GCPAccesses(const GCPBLOCK *b) {
+    if (b->mode & MODE_PATTERN) return b->width / 2;                                // Only writes.
+    if (b->mode & MODE_FAST) return (b->width + 15) / 16 * 2 * b->height;           // Read and write.
+    int words = (15 - (b->dstBit & 15) + b->width + 15) / 16;                       // Destination words a line :
+    int each = 2;                                                                   // read, changed and written back,
+    if (b->mode & MODE_ADVANCE) each++;                                             // and a word of source, if it moves on.
+    return words * each * b->height;
+}
+
+/**
  * @brief      Read the parameter block at segment:offset and do the transfer.
  */
-static bool _GCPTransfer(uint16_t segment,uint16_t offset) {
+static bool _GCPTransfer(uint16_t segment,uint16_t offset,int *accesses) {
     GCPBLOCK b;
     uint16_t *field[] = { &b.mode,&b.srcAddress,&b.srcBit,&b.dstAddress,&b.dstBit,&b.width,&b.height,
                           &b.srcStep,&b.dstStep,&b.srcMask,&b.srcSegment,&b.dstSegment,&b.writeMask,&b.collision };
@@ -362,6 +388,7 @@ static bool _GCPTransfer(uint16_t segment,uint16_t offset) {
             b.mode,b.srcSegment,b.srcAddress,b.srcBit,b.dstSegment,b.dstAddress,b.dstBit,b.width,b.height,
             (int16_t)b.srcStep,(int16_t)b.dstStep,b.srcMask,b.writeMask);
     }
+    *accesses = _GCPAccesses(&b);
     if (b.mode & MODE_PATTERN) {
         _GCPPattern(&b);
     } else if (b.mode & MODE_FAST) {
@@ -379,6 +406,15 @@ static bool _GCPTransfer(uint16_t segment,uint16_t offset) {
 // *******************************************************************************************
 
 /**
+ * @brief      The transfer is over : the status, the 80186's TEST pin, and the interrupt.
+ */
+static void _GCPDone(void) {
+    running = cpu86.testBusy = false;
+    MCHPoke(COMMAND_STATUS + 1,MCHPeek(COMMAND_STATUS + 1) | doneStatus);
+    if (doneInterrupt) SUPSetGCPInterrupt(true);
+}
+
+/**
  * @brief      Any write to 8300 starts the GCP ; any write to 8340 clears its interrupt.
  *             (A word OUT is two byte writes : only the even port counts, so a word
  *             starts it once.)
@@ -391,23 +427,44 @@ static bool _GCPTransfer(uint16_t segment,uint16_t offset) {
  */
 void GCPWrite(uint16_t port,uint8_t data) {
     (void)data;
+    uint64_t now = MCHCyclesNow();
     if (port & 1) return;
     if ((port & ~1) == PORT_CLEAR) {
         SUPSetGCPInterrupt(false);
         return;
     }
+    if (running) _GCPDone();                                                        // (Started again before it was done : what
+                                                                                    // that really does isn't known.)
     started++;
+    int accesses = 0;
     uint16_t mode = _GCPReadAt(COMMAND_MODE);
     bool collided = false;
     uint16_t kind = mode & ~GLOBAL_INTERRUPT;
     if (kind == 0x0005 || kind == 0x0101) {                                         // The two the BIOS uses for a transfer.
-        collided = _GCPTransfer(_GCPReadAt(COMMAND_SEGMENT),_GCPReadAt(COMMAND_OFFSET));
+        collided = _GCPTransfer(_GCPReadAt(COMMAND_SEGMENT),_GCPReadAt(COMMAND_OFFSET),&accesses);
     } else if (unknownModes++ < 16) {                                               // (0501 : the BIOS waits for done, and
         LOG("GCP : global mode %04X not known : nothing done",mode);                // uses no result. Set up ?)
     }
-    uint8_t status = STATUS_DONE | (collided ? STATUS_COLLISION : 0);
-    MCHPoke(COMMAND_STATUS + 1,MCHPeek(COMMAND_STATUS + 1) | status);
-    if (mode & GLOBAL_INTERRUPT) SUPSetGCPInterrupt(true);                          // Done : the interrupt.
+    doneStatus = STATUS_DONE | (collided ? STATUS_COLLISION : 0);
+    doneInterrupt = (mode & GLOBAL_INTERRUPT) != 0;
+    doneAt = now + (uint64_t)(accesses + SETUP_ACCESSES) * CYCLES_PER_ACCESS;
+    running = cpu86.testBusy = true;
+    CPU86StopExecution();                                                           // The machine looks again at how long the
+}                                                                                   // 80186 can run for.
+
+/**
+ * @brief      80186 cycles until the transfer ends (a very large number if there is none).
+ */
+uint32_t GCPCyclesToDone(uint64_t now) {
+    if (!running) return 0xFFFFFFFF;
+    return (doneAt > now) ? (uint32_t)(doneAt - now) : 0;
+}
+
+/**
+ * @brief      End the transfer, if its time is up.
+ */
+void GCPSync(uint64_t now) {
+    if (running && now >= doneAt) _GCPDone();
 }
 
 /**
@@ -424,4 +481,5 @@ uint8_t GCPRead(uint16_t port) {
 void GCPReset(void) {
     started = 0;
     unknownModes = 0;
+    running = cpu86.testBusy = false;
 }

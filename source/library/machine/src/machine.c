@@ -219,7 +219,8 @@ static void _MCHEndOfLine(void) {
 
 /**
  * @brief      Run the machine for a number of 80186 cycles. The 80186 is run to the end of
- *             each line, or to the next timer event if that is sooner.
+ *             each line, or to the next timer event or the end of a GCP transfer if that is
+ *             sooner.
  *
  * @param[in]  cycles  80186 cycles
  *
@@ -231,11 +232,14 @@ int MCHRun(int cycles) {
     while (done < cycles) {
         uint32_t toEvent = P186CyclesToEvent(CPU86CyclesNow());
         int slice = lineLeft;
+        uint32_t toDone = GCPCyclesToDone(CPU86CyclesNow());                        // The GCP's, if it is sooner.
         if (toEvent < (uint32_t)slice) slice = (toEvent > 0) ? (int)toEvent : 1;
-        int ran = CPU86Execute(slice);
+        if (toDone < (uint32_t)slice) slice = (toDone > 0) ? (int)toDone : 1;
+        int ran = CPU86Execute(slice);                                              // (Starting the GCP ends this early.)
         lineLeft -= ran;
         done += ran;
         if (toEvent <= (uint32_t)ran) P186Sync(CPU86CyclesNow());                   // A timer's due : now.
+        GCPSync(CPU86CyclesNow());
         if (lineLeft <= 0) _MCHEndOfLine();
         if (cpu86.breakHit) break;
     }
@@ -252,6 +256,7 @@ int MCHStep(void) {
     int ran = CPU86Execute(1);
     lineLeft -= ran;
     P186Sync(CPU86CyclesNow());
+    GCPSync(CPU86CyclesNow());
     if (lineLeft <= 0) _MCHEndOfLine();
     return ran;
 }

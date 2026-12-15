@@ -1155,8 +1155,12 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
                 _cpuCycles -= 23;
                 break;
             }
-            case 0x9B:                                                              // WAIT : there is no coprocessor
-                _cpuCycles -= 6;                                                    // to wait for.
+            case 0x9B:                                                              // WAIT : until the TEST pin is low.
+                _cpuCycles -= 6;
+                if (cpu86.testBusy) {                                               // Not yet : stay on it, and let the rest
+                    _IP = _cpuStartIP;                                              // of the time pass (nothing can change
+                    if (_cpuCycles > 0) _cpuCycles = 0;                             // before the machine gets control back).
+                }                                                                   // An interrupt is taken, and returns here.
                 break;
             case 0x9C:                                                              // PUSHF
                 _CPUPush(_FLAGS);

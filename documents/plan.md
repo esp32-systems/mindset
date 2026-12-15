@@ -275,7 +275,7 @@ Each stage ends with something that can be seen working.
 - Run it on the ESP32-P4-PC: speed, frame pacing, sound, USB, SD card.
 - Measure, and tune the 80186 core (decode tables, keeping hot state in
   registers, IRAM placement) until it keeps up.
-- Vyper's busy scenes are the hardest seen so far : they run at 68-78% of full speed,
+- Vyper's busy scenes are the hardest seen so far : they run at 80-92% of full speed,
   and the sound breaks up there. The sound itself is only 2-3% of the time, so find
   what is (the GCP, the display or the 80186 : not yet measured).
 - Done when: DOS, Lumena and Vyper run at full speed on the board.

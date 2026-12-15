@@ -89,6 +89,9 @@ typedef struct _CPU80186State {
                                                                                     // (after STI, MOV SS or POP SS).
     bool escTrap;                                                                   // ESC (D8-DF) traps to INT 7 : the relocation
                                                                                     // register's ET bit, set by the machine.
+    bool testBusy;                                                                  // The TEST pin, high : WAIT holds until it
+                                                                                    // is false. Set by the machine, which must
+                                                                                    // end CPU86Execute() when it changes.
     volatile uint8_t lines;                                                         // Interrupt lines, CPU86_LINE_xxx
     int32_t breakAddress[2];                                                        // The debugger's stops : 20 bit addresses
                                                                                     // (-1 none), checked only while

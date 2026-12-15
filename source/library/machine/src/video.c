@@ -77,6 +77,9 @@
 #define PICTURE_TOP         ((DSP_HEIGHT - PICTURE_HEIGHT) / 2)                     // Border rows above (0 on the PC)
 #define PIXEL_WIDTH         (DSP_WIDTH / 640)                                       // Display pixels a 640 mode pixel
 
+#define BIOS_DEVICE         (0x00415)                                               // The BIOS's display settings (a word at
+#define BIOS_DEVICE_TV      (0x40)                                                  // 0040:0015) : bit 14, a television.
+
 #define CONTROL_BANK        (0x4000)
 #define CONTROL_IBM         (0x2000)
 #define CONTROL_INTERLACE   (0x0800)
@@ -150,15 +153,27 @@ static void _VIDInterruptPosition(void) {
 
 /**
  * @brief      A palette entry written (register 4) : the word is byte swapped (MAME), then
- *             3 bits each of red (0-2), green (3-5) and blue (6-8), and genlock (9).
+ *             for a television, 3 bits each of red (0-2), green (3-5) and blue (6-8), and
+ *             genlock (9).
+ *
+ *             An RGB monitor has only 16 colours, from the low four bits : blue (0), green
+ *             (1), red (2) and intensity (3). Programs give both in one word, the monitor's
+ *             at the top, and the BIOS moves those down when it is set to a monitor
+ *             (F800:53D8). So the word doesn't say which it is for : the display "plugged
+ *             in" here is the one the BIOS is set to (the SYS CONFIG screen's TV / Monitor).
  */
 static void _VIDSetPalette(int index,uint16_t data) {
     data = _VIDSwap(data);
     paletteRaw[index] = data;
-    int r = data & 7,g = (data >> 3) & 7,b = (data >> 6) & 7;
-    paletteBytes[index][0] = (uint8_t)(b * 255 / 7);                                // The frame buffer is blue, green, red.
-    paletteBytes[index][1] = (uint8_t)(g * 255 / 7);
-    paletteBytes[index][2] = (uint8_t)(r * 255 / 7);
+    uint8_t *c = paletteBytes[index];                                               // The frame buffer is blue, green, red.
+    if ((MCHPeek(BIOS_DEVICE + 1) & BIOS_DEVICE_TV) == 0) {                         // A monitor :
+        int dim = (data & 8) ? 0x55 : 0;                                            // off is 00 or 55, on AA or FF.
+        for (int i = 0;i < 3;i++) c[i] = (uint8_t)(((data >> i) & 1) * 0xAA + dim);
+    } else {                                                                        // A television.
+        c[0] = (uint8_t)(((data >> 6) & 7) * 255 / 7);
+        c[1] = (uint8_t)(((data >> 3) & 7) * 255 / 7);
+        c[2] = (uint8_t)((data & 7) * 255 / 7);
+    }
     stamp++;                                                                        // Every line, again.
 }
 

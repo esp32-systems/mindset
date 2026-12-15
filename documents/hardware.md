@@ -296,14 +296,30 @@ What the BIOS shows about the parts MAME leaves out:
   palette is 91CC, 0052, C116, 71F7 and, for the border, 2020, and the monitor shows a
   bright blue sky, black ground, red dials, a light panel and a green border. (The
   television bits give purple, olive, pink, white and dark blue.)
+- The hardware isn't sent both : the BIOS, when set to a monitor (0040:0015 bit 14 clear, by
+  SET DISPLAY DEVICE or the SYS CONFIG screen), moves the monitor's four bits down to bits
+  0-3 before it loads the palette (F800:53D8) : blue 0, green 1, red 2, intensity 3. So the
+  same word means different colours on each. The emulator shows whichever the BIOS is set to.
 
 ### How long a transfer takes
 
-Not known, but not nothing. In the same video, Vyper's opening (from the dial turning red
-to the last of the doors going) takes about 9 seconds ; the emulator, whose transfers are
-instant, takes about 5.25 of the machine's seconds. So it runs about 1.6 to 1.7 times too
-fast there, and transfers are the likely reason. The opening can be used to check the
-timing. (Read off frames half and quarter of a second apart.)
+Not documented. What is known :
+
+- The 80186 runs on during a transfer, and the GCP's busy line is on its **TEST pin** :
+  the BIOS uses the WAIT instruction before it changes the parameter block again (30
+  of them, as F800:2E8C). Other places wait for bit 9 of the status.
+- In the video of a real Mindset (above), Vyper's opening shows a new picture every 3
+  display frames, then 4 as the doors grow, then 8.2, 8.0, 7.45, 7.17, 7.17 and 7.0 as they
+  go down. With instant transfers the emulator gave 2, 2 to 3, then 5 to 4.3.
+- The emulator counts the words read and written (a normal transfer : the destination read
+  and written, and the source if it advances ; fast : a read and a write ; pattern : a
+  write), and 20 more to start, at **10 cycles of the 80186 each**. This gives 3, 4.4, 8.4,
+  7.9, 7.6, 7.2, 6.8 and 6.2. The 10 is fitted, not read from anything, and from one
+  program.
+- About 4 cycles (a bus cycle) and an 80186 1.4 times slower than Intel's figures would fit a
+  little better. But the BIOS sets the main RAM and the ROM to no wait states (LMCS 3FFC, UMCS
+  E03C : external ready ignored), so nothing is known that would slow it. Only the middle
+  range, with video RAM, uses the external ready (MMCS A1F8).
 
 ## Sound
 
