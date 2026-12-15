@@ -21,8 +21,16 @@
 #      This is that driver. It stays in memory (a TSR), and asks the Mindset's BIOS for the
 #      mouse : INT EEH, AH = 1FH, which gives the movement of each connector since it was
 #      last asked (BX and CX for the left one, A ; DX and SI for the right one, B), and the
-#      buttons (bits 4 and 5 of AL for A, of AH for B, low when pressed). A mouse on either
-#      connector works : the two are added together.
+#      buttons (bits 4 and 5 of AL for A, of AH for B, low when pressed).
+#
+#      Which connector : only one is used, as the other can't just be added in. A connector
+#      with nothing on it, or a joystick, reads as FF in both bytes (its switches, all open,
+#      in every half), and the BIOS adds that up as a movement of -1, -1 each time the
+#      keyboard sends the mice (whenever the mouse moves) : so the pointer would drift up
+#      and to the left. A joystick's X and Y are always the same byte (its switches in each),
+#      so the first connector whose X and Y differ is a mouse, and from then on that one is
+#      used ; until then nothing moves. "MOUSE A" or "MOUSE B" chooses one instead. (The
+#      emulator's mouse is B, the right, as the Service Manual's diagnostics want it.)
 #
 #      The other calls a program might make are answered as simply as they can be : 1 and 2
 #      (show and hide the pointer : VisiOn draws its own) do nothing ; 4 sets the position ;
@@ -63,6 +71,8 @@ minY:   .word   0
 maxY:   .word   199
 buttons:
         .word   0                                   # Bit 0 left, bit 1 right : as last read.
+connector:
+        .byte   0                                   # 0 not known yet, 1 A, 2 B.
 
 # -------------------------------------------------------------------------------------------
 #
@@ -154,13 +164,28 @@ fnRangeY:
 readBIOS:
         mov     ah, 0x1F
         int     0xEE                                # AL, AH buttons ; BX, CX and DX, SI moves.
-        add     bx, dx                              # Both connectors' X,
-        add     cx, si                              # and Y.
-        add     cs:[mouseX], bx
+        cmp     byte ptr cs:[connector], 0          # Not known yet : a connector whose X and
+        jne     5f                                  # Y differ has a mouse on it.
+        cmp     bx, cx
+        je      3f
+        mov     byte ptr cs:[connector], 1
+        jmp     5f
+3:      cmp     dx, si
+        je      4f
+        mov     byte ptr cs:[connector], 2
+        jmp     5f
+4:      and     al, ah                              # Still not known : no movement, and the
+        jmp     7f                                  # buttons from either.
+
+5:      cmp     byte ptr cs:[connector], 1          # A : BX, CX and AL.
+        je      6f
+        mov     bx, dx                              # B : DX, SI and AH.
+        mov     cx, si
+        mov     al, ah
+6:      add     cs:[mouseX], bx
         add     cs:[mouseY], cx
         call    clamp
-        and     al, ah                              # A button down on either is down
-        not     al                                  # (low when pressed : so a 1 is now down),
+7:      not     al                                  # (Low when pressed : so a 1 is now down),
         mov     bx, 0                               # bit 4 the left button,
         test    al, 0x10
         jz      1f
@@ -227,7 +252,18 @@ haveBIOS:
         jmp     sayAndExit
 
 notThere:
-        mov     ah, 0x1F                            # Forget the movement so far.
+        mov     si, 0x81                            # The command line : A or B chooses the
+1:      lodsb                                       # connector (the first letter that isn't
+        cmp     al, ' '                             # a space).
+        je      1b
+        and     al, 0xDF                            # (Upper case.)
+        cmp     al, 'A'
+        jne     2f
+        mov     byte ptr [connector], 1
+2:      cmp     al, 'B'
+        jne     3f
+        mov     byte ptr [connector], 2
+3:      mov     ah, 0x1F                            # Forget the movement so far.
         int     0xEE
         mov     dx, offset handler                  # INT 33H is now this (DS = CS).
         mov     ax, 0x2533
