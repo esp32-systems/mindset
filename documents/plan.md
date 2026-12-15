@@ -349,7 +349,8 @@ so that no CONFIG.SYS is needed.
   be used.
 - `-hard <file>` on the PC, `mindset/hard.img` on the board, and the disk menu and `control.py`
   show it.
-- It is only for the emulator : a real Mindset can't use it, having no trap.
+- **Decided** : it only has to work in the emulator, on the PC and on the board. A real Mindset
+  can't use it, having no trap.
 - Done when: DOS has a drive C with no CONFIG.SYS, it starts from it with no floppy, files copied to it are there after a restart and can be read by
   the PC, and programs run from it.
 
@@ -402,6 +403,9 @@ to the Mindset, using https://git.sr.ht/~nkali/vision-sdk : its notes on how Vis
 The applications are to be redesigned so that they can be started from the hard disk, and if
 possible there is to be a cartridge version too, with the operating system and the rest on a
 cartridge.
+
+VisiOn's API is to be documented, in `documents` : the calls an application makes, the files it
+is made of, and how it is installed, from the SDK's notes and what is found here.
 
 - The cartridge version : the two slots have 128K each, 256K in all (stage 14). Add up VisiOn's
   own files first, to see what fits : it loads and drops pieces of its programs as it runs, so
