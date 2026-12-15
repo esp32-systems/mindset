@@ -16,10 +16,13 @@
 
 #include "mindset.h"
 #include "cpu80186.h"
+#include "mcs48.h"
 #include "listing.h"
 
 extern const uint8_t biosRom[];                                                     // bios_rom.c, made from
 extern const uint32_t biosRom_size;                                                 // documents/roms/bios-1.7.rom.
+extern const uint8_t supervisorRom[],keyboardRom[];                                 // The supervisory 8042's and the
+extern const uint32_t supervisorRom_size,keyboardRom_size;                          // keyboard 8749's.
 
 // *******************************************************************************************
 //
@@ -40,7 +43,37 @@ static uint8_t *vram;                                                           
                                                                                     // processor is written (stage 5).
 #define TRACE_COUNT     (40)                                                        // Instructions traced at the start.
 #define IO_LOG_COUNT    (64)                                                        // I/O accesses logged, at most.
-#define CYCLES_PER_RUN  (6000)                                                      // Cycles each CPU86Execute() : 1ms at 6MHz.
+//
+//      Stage 2's speed check : the three CPUs run together, a scanline at a time, as the
+//      machine will run them. NTSC at 60Hz is 262 lines a frame, 15,720 a second. In each,
+//      the 80186 (6MHz) runs 381.7 cycles, the supervisory 8042 (7.16MHz / 15 a machine
+//      cycle) 30.4, and the keyboard 8749 (6MHz / 15) 25.4. The fractions are kept in
+//      thousandths of a cycle, carried from line to line, so over a second each runs at its
+//      own speed. The two MCS-48s have nothing connected yet : they just run their ROMs.
+//
+#define LINES_PER_SECOND    (262 * 60)                                              // NTSC
+#define CPU86_HZ            (6000000)                                               // The 80186
+#define SUPERVISOR_HZ       (14318180 / 2 / 15)                                     // The 8042 : machine cycles a second
+#define KEYBOARD_HZ         (6000000 / 15)                                          // The 8749
+#define LINES_PER_UPDATE    (262)                                                   // COMUpdate() once a frame
+
+static MCS48STATE supervisor;                                                       // The supervisory 8042 (UPI-41)
+static MCS48STATE keyboard;                                                         // The keyboard's 8749 (8048 family)
+
+/**
+ * @brief      Run one CPU for a scanline : its cycles a line, with the fraction carried.
+ *
+ * @param      owed  Thousandths of a cycle owed to it (or run ahead of it, when negative)
+ * @param[in]  hz    Its cycles a second
+ *
+ * @return     The whole cycles to run now (the remainder stays owed).
+ */
+static inline int LineCycles(int64_t *owed,int64_t hz) {
+    *owed += hz * 1000 / LINES_PER_SECOND;
+    int run = (int)(*owed / 1000);
+    *owed -= (int64_t)run * 1000;
+    return run;
+}
 
 static int ioLogged = 0;                                                            // I/O accesses logged so far.
 
@@ -220,7 +253,7 @@ static void TraceMAME(void) {
 int MAINPROGRAM(void) {
     DSPInitialise();                                                                // The HDMI display (or window), all black.
     HIDInitialise();                                                                // The USB keyboard, mouse and gamepads.
-    LOG("Mindset emulator : stage 1, the 80186 (%s)",COMPlatformName());
+    LOG("Mindset emulator : stage 2, the 80186 and the MCS-48s (%s)",COMPlatformName());
     DSPFillRect(0,0,DSP_WIDTH,DSP_HEIGHT,SKELETON_COLOUR);
     DSPFlush(0,DSP_HEIGHT);
 
@@ -246,18 +279,47 @@ int MAINPROGRAM(void) {
         for (int i = 0;i < TRACE_COUNT;i++) TraceOne();                             // Else the first few, logged.
     }
 
-    uint64_t lastTime = COMClockMicroseconds();                                     // Then flat out, measured.
-    uint64_t lastCycles = cpu86.totalCycles;
+    supervisor.kind = MCS48_UPI41;supervisor.name = "supervisor";                   // The two MCS-48s, with nothing
+    supervisor.rom = supervisorRom;supervisor.romSize = supervisorRom_size;         // connected yet.
+    keyboard.kind = MCS48_8048;keyboard.name = "keyboard";
+    keyboard.rom = keyboardRom;keyboard.romSize = keyboardRom_size;
+    MCS48Reset(&supervisor);MCS48Reset(&keyboard);
+
+    //
+    //      Then flat out, a scanline at a time, measured. Each second it logs how many
+    //      seconds of the machine ran (as a multiple of real time : under 1 is too slow),
+    //      the share of one core real time would take, each CPU's speed, and where the
+    //      80186 is.
+    //
+    int64_t owed86 = 0,owedSupervisor = 0,owedKeyboard = 0;
+    uint64_t lastTime = COMClockMicroseconds();
+    uint64_t lines = 0,lastLines = 0;
+    uint64_t last86 = cpu86.totalCycles,lastSupervisor = 0,lastKeyboard = 0;
     while (COMAppRunning()) {
-        CPU86Execute(CYCLES_PER_RUN);
+        for (int i = 0;i < LINES_PER_UPDATE;i++) {                                  // A frame of scanlines.
+            CPU86Execute(LineCycles(&owed86,CPU86_HZ));
+            MCS48Execute(&supervisor,LineCycles(&owedSupervisor,SUPERVISOR_HZ));
+            MCS48Execute(&keyboard,LineCycles(&owedKeyboard,KEYBOARD_HZ));
+        }
+        lines += LINES_PER_UPDATE;
         COMUpdate();                                                                // Keep USB (and the window) going.
         uint64_t now = COMClockMicroseconds();
-        if (now - lastTime >= 1000000) {                                            // Each second : the speed, and where.
-            uint64_t ran = cpu86.totalCycles - lastCycles;
-            LOG("%u.%02u MHz  at %04X:%04X%s",(unsigned)(ran / (now - lastTime)),
-                (unsigned)((ran * 100 / (now - lastTime)) % 100),
+        uint64_t elapsed = now - lastTime;
+        if (elapsed >= 1000000) {
+            uint64_t emulated = (lines - lastLines) * 1000000 / LINES_PER_SECOND;   // Machine time run, in microseconds.
+            uint64_t ran86 = cpu86.totalCycles - last86;
+            uint64_t ranSupervisor = supervisor.totalCycles - lastSupervisor;
+            uint64_t ranKeyboard = keyboard.totalCycles - lastKeyboard;
+            LOG("x%u.%02u real time, %u.%u%% of a core : 80186 %u.%02u MHz, 8042 %u.%02u MHz, 8749 %u.%02u MHz, at %04X:%04X%s",
+                (unsigned)(emulated / elapsed),(unsigned)(emulated * 100 / elapsed % 100),
+                (unsigned)(elapsed * 100 / (emulated ? emulated : 1)),
+                (unsigned)(elapsed * 1000 / (emulated ? emulated : 1) % 10),
+                (unsigned)(ran86 / elapsed),(unsigned)(ran86 * 100 / elapsed % 100),
+                (unsigned)(ranSupervisor * 15 / elapsed),(unsigned)(ranSupervisor * 1500 / elapsed % 100),
+                (unsigned)(ranKeyboard * 15 / elapsed),(unsigned)(ranKeyboard * 1500 / elapsed % 100),
                 cpu86.seg[CPU86_CS],cpu86.ip,cpu86.halted ? " (halted)" : "");
-            lastTime = now;lastCycles = cpu86.totalCycles;
+            lastTime = now;lastLines = lines;
+            last86 = cpu86.totalCycles;lastSupervisor = supervisor.totalCycles;lastKeyboard = keyboard.totalCycles;
         }
     }
     return 0;

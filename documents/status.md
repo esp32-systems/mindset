@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 1 (commit `fbcc6a1`).
+Last updated: 15th December 2026, after stage 2.
 
 ## Done
 
@@ -12,6 +12,7 @@ Last updated: 15th December 2026, after stage 1 (commit `fbcc6a1`).
 | --- | --- | --- |
 | 0 | Skeleton from the c65-emulator : build, SDL runtime, hardware modules | `061c6a5` |
 | 1 | The 80186 core and disassembler, running the BIOS | `fbcc6a1` |
+| 2 | The MCS-48 core and disassembler; ROM listings; the speed with all three CPUs | `ef9a8ec`, and this |
 
 ### Stage 1 in detail
 
@@ -30,6 +31,32 @@ Last updated: 15th December 2026, after stage 1 (commit `fbcc6a1`).
   the PC, measured in the BIOS's polling loops.
 - The BIOS stops waiting for the supervisory 8042 (status port 8282).
 
+### Stage 2 in detail
+
+- `source/library/mcs48` : one core for the 8042 (`MCS48_UPI41`) and the 8749
+  (`MCS48_8048`), a state each (`MCS48STATE`), so several run at once. The
+  machine gives it the ROM and functions for the ports (P1, P2, BUS) and the test
+  inputs (T0, T1, INT). It has the timer and counter, the INT / IBF and timer
+  interrupts (003, 007), and the UPI-41's host side : `MCS48HostRead` /
+  `MCS48HostWrite` (A0 0 data, 1 status / command), F0 / F1, `EN FLAGS` (P24 OBF,
+  P25 not IBF). The 8243 expander's opcodes reach the port functions as ports
+  4-7. `src/mcs48_disassemble.c` is the disassembler.
+- Not yet checked against anything : the supervisory and keyboard ROMs are run
+  with their pins connected in stage 4, which is their check.
+- The three microcontroller ROMs are built in beside the BIOS (`supervisorRom`,
+  `keyboardRom`, `soundRom` : made by the Makefile, not committed).
+- **Speed with all three CPUs** (the plan's check) : `main.c` runs them a
+  scanline at a time (15,720 lines a second : 381.7 cycles of the 80186, 30.4 of
+  the 8042, 25.4 of the 8749, the fractions carried) and logs, each second, the
+  multiple of real time and the share of a core.
+  - Board : **x2.35 real time, 42.4% of one core** (80186 14.3MHz, 8042 17.1MHz,
+    8749 14.4MHz, all in proportion). From stage 1's 20MHz for the 80186 alone,
+    the 80186 is about 30% of a core and the two MCS-48s together about 12.5%.
+  - PC : x54-64 real time, about 1.7% of a core.
+  - So about 57% of the core is left for the display, GCP, floppy and sound,
+    and the second core is unused. The keyboard 8749 need not be replaced early.
+  - These are in the BIOS's polling loop, with the MCS-48s running unconnected.
+
 ## Disassemblies
 
 `documents/disassembly` has straight disassemblies of the four ROMs (the BIOS, and
@@ -41,11 +68,10 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 2 : the MCS-48 core** (8042 with the UPI-41 interface, 8749), and its
-disassembler, in `source/library/mcs48`. Then stage 3, the machine proper,
-which moves the stand-in out of `main.c` and adds the 80186's interrupt
-controller, timers and DMA : the MAME comparison can then go past the first
-interrupt.
+**Stage 3 : the machine proper**, which moves the stand-in out of `main.c` into
+`library/mindset` (keeping the scanline loop of the three CPUs) and adds the
+80186's interrupt controller, timers and DMA : the MAME comparison can then go
+past the first interrupt.
 
 ## Building and running
 
@@ -58,7 +84,8 @@ make serial                     # the board's log (picocom)
 ```
 
 - PC options : `build/mindset --help`. `-headless` (no window), `-trace <n>`
-  (MAME's trace layout), `-replay <file>` (MAME's I/O values).
+  (MAME's trace layout), `-replay <file>` (MAME's I/O values), `-listing <dir>`
+  (the ROM disassemblies).
 - The PC window : the frame buffer is 640 x 400 (the Mindset's picture), scaled
   up by SDL to the largest whole multiple that fits 85% of the screen. The board's
   frame buffer is 1280 x 720 (HDMI).

@@ -126,7 +126,7 @@ Each stage ends with something that can be seen working.
 - Done when: it disassembles the BIOS correctly, and runs the BIOS's opening
   code on the board faster than 6MHz.
 
-### 2. The MCS-48 core
+### 2. The MCS-48 core (done)
 
 - The 8048 instruction set with the 8042's UPI-41 additions (the DBB data and
   status registers, IBF/OBF, F1, the host's command and data writes) and the
