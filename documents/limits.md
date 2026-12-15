@@ -5,7 +5,8 @@ What the emulator doesn't do, or does differently from a real Mindset. There was
 ## The machine
 
 - **256K of RAM**, two floppy drives and the stereo sound module : no other size, and none of the other modules (serial, parallel, modem).
-- **No cartridges yet, and no hard drive** (stages 14 and 15 of [plan.md](plan.md)).
+- **No hard drive yet** (stage 15 of [plan.md](plan.md)).
+- **Cartridges** do what the BIOS expects of them, but no real one has been copied, so none has been tried. The wait state some need is not counted.
 - **The IBM trap** is there (a program using an IBM PC's ports has them caught, and the Mindset's BIOS does what it can with them), so IBM programs run as far as they did on a Mindset, which is not all of them.
 - **Speed** : on the board, DOS takes about 65% of one of the two cores, Lumena 77%, and Vyper's busiest scenes 89%, the display being drawn by the other core. Something heavier than Vyper could run slow.
 

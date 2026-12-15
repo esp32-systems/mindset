@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 13.
+Last updated: 15th December 2026, after stage 14.
 
 ## Done
 
@@ -24,6 +24,7 @@ Last updated: 15th December 2026, after stage 13.
 | 11 | The real time clock : the PC's time, or NTP on the board; the settings in `mindset.cfg` | `0a482b4` |
 | 12 | The board at full speed : the display drawn by the second core | `3fd5b94` |
 | 13 | `dosdisk.py`, and `control.py`'s DOS disks and `run`; the README, install, getting started and limits documents | `d447cd9` |
+| 14 | Cartridges : ROM, RAM and both; `makecart.py` | this one |
 
 ### Stage 1 in detail
 
@@ -503,6 +504,25 @@ and Vyper were also checked by the user.
   Tried with DOS 2.11 and 2.00 on the PC and 2.00 on the board : running a second
   program of the same name runs the new one, so DOS sees that the disk changed.
 - `README.md`, `install.md`, `gettingstarted.md` and `limits.md` are written.
+
+## Stage 14 in detail
+
+- `source/library/machine/src/cartridge.c` : the two slots, a file each (`.rom`,
+  `.ram`), mapped into `machine.c`'s pages by `MCHMapSlot()`. RAM is compared with
+  its file once a second, so the 80186's writes cost nothing.
+- The BIOS's cartridge code is read and written up in `hardware.md`, Cartridges. It
+  starts a ROM cartridge only with flag bit 4 set, and checks that its words add up to 0.
+- The menu's TAB goes through drives A and B and cartridges 1 and 2 ; `-cart1`, `-cart2` ;
+  `control.py cart`, `uncart`, `carts` ; on the board `mindset/cart1.rom` (or `.ram`)
+  and `cart2`.
+- `scripts/makecart.py` makes a ROM cartridge from a program.
+- Checked, with programs made for it (not kept) : the BIOS starts a ROM cartridge
+  in either slot ; one with RAM counts its starts over restarts ; one with a bad sum is
+  reported ; a RAM cartridge formatted, and a file written, by the BIOS's commands is
+  read back by them after the emulator is restarted.
+- `control.py shot` failed on the board when the SD card took over 10 seconds : the log came
+  back on in the middle. The silence is now counted from the end of a command, and the
+  picture is written in whole sectors.
 
 ## Things to know
 

@@ -10,7 +10,8 @@ MS-DOS 2.00 and 2.11, GW-BASIC, Lumena, Designer, PC Paintbrush and the game Vyp
 | :-: | --- |
 | **The machine** | 256K, two floppy drives and the stereo sound module. The BIOS, the supervisory processor and the keyboard processor run their real ROMs. |
 | **Disk images, not disks** | ImageDisk files (`.imd`) or plain images (`.img`), from the SD card, or a directory on the PC. What is written to a disk is in its file a couple of seconds later. |
-| **The disk menu** | F12, over the Mindset's screen : choose the disk in either drive, or reset. The Mindset stops while it is open. |
+| **Cartridges** | ROM, and battery backed RAM kept in a file. `makecart.py` makes a ROM cartridge from a program. |
+| **The menu** | F12, over the Mindset's screen : choose the disks and the cartridges, or reset. The Mindset stops while it is open. |
 | **The clock** | Right from the start : the PC's time, or, on the board with a network cable in, from the internet (NTP). |
 | **The settings** | What the Mindset's SYS CONFIG screen sets is kept in a text file, `mindset.cfg`. |
 | **Mouse and joysticks** | A USB mouse, and USB gamepads (or the numeric keypad). |

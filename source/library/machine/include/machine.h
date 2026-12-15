@@ -52,6 +52,13 @@ void DSKEject(int drive);                                                       
 void DSKUpdate(void);                                                               // Once a frame : save written disks.
 void DSKFlush(void);                                                                // Save them all, now.
 const char *DSKName(int drive);                                                     // The image in a drive ("" : none).
+#define CAR_SLOTS   (2)
+bool CARInsert(int slot,const char *name);                                          // A cartridge (.rom, .ram), from the storage.
+void CAREject(int slot);                                                            // (Its RAM saved if changed.)
+void CARUpdate(void);                                                               // Once a frame : save changed RAM.
+void CARFlush(void);                                                                // Save it all, now.
+const char *CARName(int slot);                                                      // What is in a slot ("" : nothing).
+int CARKind(const char *name);                                                      // By its name : 1 .rom, 2 .ram, 0 neither.
 void MCHTypeText(const char *text,int delaySeconds);                                // Type, after that much machine time.
 bool MCHIsTyping(void);                                                             // Still typing ?
 void MCHRecordSound(const char *file);                                              // All the sound in a WAV file (PC only).

@@ -13,8 +13,10 @@
                    of machine time (default 60)
   -disk0 <file>    put a disk image (.imd, or a plain .img) from the -storage directory in drive 0
   -disk1 <file>    the same for drive 1
+  -cart1 <file>    put a cartridge (.rom, or .ram, which is made if it isn't there) in slot 1
+  -cart2 <file>    the same for slot 2
 
-Keys : F12 opens the disk menu (ALT-F12 is the Mindset's RESET, so ALT-RESET),
+Keys : F12 opens the disk and cartridge menu (ALT-F12 is the Mindset's RESET, so ALT-RESET),
        F10 stops in the debugger (the Mindset's F10 is on Num Lock).
 Mouse : click in the window to use it ; the middle button lets it go again.
 Joystick : a gamepad, or the numeric keypad (0 and . are its buttons).

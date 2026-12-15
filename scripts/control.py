@@ -321,6 +321,11 @@ def Main():
                                 waiting at its prompt. It goes on a new disk (run.imd), with
                                 any other files it needs, in drive 1, and B:<program> is typed
 
+  cart <slot> <file>            put a cartridge in slot 1 or 2 : a .rom, or a .ram (which is
+                                made, new, if it isn't there). Then reset, to start it.
+  uncart <slot>                 take it out (its RAM is saved)
+  carts                         show what is in each slot
+
   type <text>                   type text : \\n is RETURN, \\c ALT-SYS CONFIG, \\r ALT-RESET,
                                 \\p a second's pause
   shot [local]                  the display, as a PPM file (default shot.ppm)
@@ -404,6 +409,15 @@ def Run(c,words):
     elif command == "disks":
         for drive in range(DRIVES):
             print("Drive {0} : {1}".format(drive,c.Disk(drive) or "(empty)"))
+    elif command in ("cart","uncart"):
+        Need(words,*((2,2,"cart <slot> <file>") if command == "cart" else (1,1,"uncart <slot>")))
+        if words[0] not in ("1","2"):
+            raise ControlError("The slots are 1 and 2")
+        c.link.Command(command.upper(),int(words[0]) - 1,*[Name(w) for w in words[1:]])
+    elif command == "carts":
+        for slot in range(2):
+            name = bytes.fromhex(c.link.Command("INSLOT",slot)).decode("latin-1")
+            print("Slot {0} : {1}".format(slot + 1,name or "(empty)"))
     elif command == "new":
         Need(words,1,1,"new <image>")
         if storage.Exists(words[0]):

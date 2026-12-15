@@ -73,6 +73,52 @@ From the Developer's Guide, Appendix D.
   display sees *(MAME)*.
 - MAME gives the machine 256K of RAM at 00000-3FFFF.
 
+## Cartridges
+
+Slot 1 is at 80000 and slot 2 at C0000, 128K each, in two halves of 64K. (The BIOS
+calls them 0 and 1.) A cartridge is ROM, battery backed RAM (8K in Mindset's own),
+or both. No ROM cartridge has been dumped : this is from the Developer's Guide,
+section 8, and the BIOS (F800:1075-115C, 5C33-6101).
+
+The first words of a formatted cartridge, low byte first :
+
+| Offset | What |
+| --- | --- |
+| 0 | 4441h : the bytes "AD" |
+| 2 | Flags, below |
+| 4 | Sizes in 4K units. ROM with RAM : the low byte is the ROM's, the high byte the RAM's. Otherwise the first half's, and the second half's. |
+| 6 | Where the RAM starts (the BIOS writes 0 here when it formats a RAM cartridge) |
+| 8 | A ROM cartridge's program starts here |
+
+| Flag | Meaning |
+| --- | --- |
+| bit 0 | ROM |
+| bit 1 | RAM |
+| bit 2 | Can be executed (the BIOS doesn't look at it) |
+| bit 3 | The second of a pair of cartridges |
+| bit 4 | The master of a pair ; **the BIOS starts only those with this set** |
+| bit 5 | Needs a wait state |
+| bit 8 | Has files (RAM) |
+
+**Starting.** INT 19h tries slot 1, slot 2 and the disk in the order SYS CONFIG sets.
+For a slot it calls INT EEH, AH = 14H, and goes on if the cartridge is formatted and
+has ROM. It then adds up the first half's words, as many 4K units as the low byte of
+word 4 says (its low 6 bits; 0 is taken as 64K, and adds up the whole half twice). If
+they don't come to 0 it prints "Bad Cartridge in Slot 1" and waits for a key, but goes
+on. Then, if bit 4 is set, it jumps to 8000:0008 or C000:0008.
+
+**Not formatted.** AH = 14H then works out how much RAM there is, by writing to each 4K
+of the first half and reading it back, and gives that for both halves (an 8K cartridge
+gives SI = 0202h).
+
+**RAM with files** (from the BIOS's format command, AH = 15H, and the guide's table 8-2) :
+the number of blocks less 1 at 8, the block size as a power of 2 at 9, then a byte for
+each block (the next block of the file, 1 for the last, 0 if free), the number of files,
+and 20 bytes for each. A file whose first block is 1 or less has none.
+
+The guide says AH = 19H (write) takes its data from ES:[BX]; the BIOS takes it from
+ES:[SI], as the read command does.
+
 ## I/O Map
 
 The 80186 has a 64K I/O space. Most devices are on 16 bit words, using the low
@@ -602,8 +648,9 @@ disassembly and the Developer's Guide should answer most of them.
   long a transfer takes. MAME leaves them out.
 - **The IBM trap**: what ports 8044 (written) and 804C (read) do.
 - **8042 interfaces**: what the supervisory 8042's P1 does (MAME ignores it).
-- **Cartridges**: no ROM cartridge has been dumped. NVRAM cartridges can be
-  emulated as 8K of saved RAM.
+- **Cartridges**: no ROM cartridge has been dumped, so nothing real has been tried.
+  What an address beyond a small cartridge's memory reads isn't known : FF here, but
+  the BIOS's check for how much RAM there is looks for the memory repeating.
 - **Power control** through the supervisory 8042.
 - **Start up, as far as the emulator goes** (stage 4): the BIOS talks to the
   supervisory 8042 at once, sets up the sound 8042, then waits for a key (INT 16h, F800:0607). With a key

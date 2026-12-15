@@ -46,7 +46,8 @@ extern const uint32_t biosRom_size,supervisorRom_size,keyboardRom_size;         
 
 #define FRAME_US        (1000000 / MCH_FRAMES_PER_SECOND)                           // A frame, in microseconds
 #define DSK_DRIVES_OPTION (2)                                                       // -disk0, -disk1
-#define BOARD_DISK      "mindset/disk0.imd"                                         // The board's drive 0, on the SD card.
+#define BOARD_DISK      "mindset/disk0.imd"                                         // The board's drive 0, on the SD card,
+#define BOARD_CARTRIDGE "mindset/cart%d.%s"                                          // and its cartridges, 1 and 2, .rom or .ram.
 #ifdef RUNTIME
 #define CONFIG_FILE     "mindset.cfg"                                               // The settings : in the storage directory,
 #else
@@ -98,8 +99,9 @@ static void _TraceMAME(int count) {
 }
 
 /**
- * @brief      The disks : -disk0 and -disk1 (files in the storage directory, -storage) on
- *             the PC ; on the board, BOARD_DISK on the SD card, if it is there.
+ * @brief      The disks, -disk0 and -disk1, and the cartridges, -cart1 and -cart2 (files in
+ *             the storage directory, -storage) on the PC ; on the board, BOARD_DISK and
+ *             BOARD_CARTRIDGE on the SD card, those that are there.
  */
 static void _InsertDisks(void) {
     if (!STGIsAvailable()) {
@@ -113,8 +115,24 @@ static void _InsertDisks(void) {
         const char *name = _Option(option);
         if (name != NULL) DSKInsert(d,name);
     }
+    for (int c = 0;c < CAR_SLOTS;c++) {
+        char option[8];
+        snprintf(option,sizeof(option),"-cart%d",c + 1);
+        const char *name = _Option(option);
+        if (name != NULL && !CARInsert(c,name)) LOG("%s isn't a cartridge (.rom or .ram)",name);
+    }
     #else
     DSKInsert(0,BOARD_DISK);
+    for (int c = 0;c < CAR_SLOTS;c++) {
+        for (int k = 0;k < 2 && CARName(c)[0] == '\0';k++) {
+            char name[32];
+            snprintf(name,sizeof(name),BOARD_CARTRIDGE,c + 1,k == 0 ? "rom" : "ram");
+            int32_t h = FSOpen(name);                                               // (Only if it is there : a .ram that
+            if (h < 0) continue;                                                    // isn't would be made.)
+            FSClose(h);
+            CARInsert(c,name);
+        }
+    }
     #endif
 }
 
@@ -152,7 +170,7 @@ int MAINPROGRAM(void) {
     DSPInitialise();                                                                // The HDMI display (or window), all black.
     HIDInitialise();                                                                // The USB keyboard, mouse and gamepads.
     STGInitialise();                                                                // The storage : the SD card (or a directory).
-    LOG("Mindset emulator : stage 10, the mouse and joysticks (%s)",COMPlatformName());
+    LOG("Mindset emulator (%s)",COMPlatformName());
 
     #ifdef RUNTIME
     const char *listing = _Option("-listing");                                      // -listing : the disassemblies, and stop.
@@ -206,6 +224,7 @@ int MAINPROGRAM(void) {
             if (stopFrame != 0 && MCHFrameCount() >= stopFrame) {                  // -seconds : done (and -screenshot).
                 const char *screenshot = _Option("-screenshot");
                 if (screenshot != NULL) _Screenshot(screenshot);
+                DSKFlush();CARFlush();
                 return 0;
             }
             #endif
@@ -220,6 +239,6 @@ int MAINPROGRAM(void) {
         }
         COMUpdate();                                                                // Keep USB (and the window) going.
     }
-    DSKFlush();                                                                     // Disks written : saved.
+    DSKFlush();CARFlush();                                                          // Disks, and RAM, written : saved.
     return 0;
 }

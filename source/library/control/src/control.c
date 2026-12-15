@@ -33,6 +33,10 @@
 //      MOUNT <drive> <file>        Drive 0 or 1 : a disk image (.imd, or a plain image)
 //      UNMOUNT <drive>             Take the disk out (written back if it has changed)
 //      DISK <drive>                OK <file> : the image in it (nothing if empty)
+//      CART <slot> <file>          Slot 0 or 1 : a cartridge (.rom or .ram ; a .ram that isn't
+//                                  there is made, new)
+//      UNCART <slot>               Take it out (its RAM saved)
+//      INSLOT <slot>               OK <file> : what is in it (nothing if empty)
 //      TYPE <text>                 Type it (up to 255 characters, with -type's escapes ;
 //                                  wait until STATUS says done)
 //      REGS                        OK AX BX CX DX SI DI BP SP CS DS ES SS IP FLAGS
@@ -289,26 +293,51 @@ static void _Disk(void) {
 }
 
 /**
+ * @brief      CART (a cartridge in) and UNCART (out), and INSLOT : what is there.
+ */
+static void _Cartridge(bool in) {
+    uint32_t slot;
+    char name[FS_MAXFILENAMESIZE+1];
+    if (!_Number(1,&slot) || slot >= CAR_SLOTS || (in && !_Name(2,name))) { _Error("arguments",0);return; }
+    if (!in) {
+        CAREject((int)slot);
+    } else if (!CARInsert((int)slot,name)) {
+        _Error("not a cartridge",0);
+        return;
+    }
+    _Reply("OK");
+}
+
+static void _InSlot(void) {
+    uint32_t slot;
+    if (!_Number(1,&slot) || slot >= CAR_SLOTS) { _Error("slot",0);return; }
+    const char *name = CARName((int)slot);
+    _Reply("OK ");
+    _AddHex((const uint8_t *)name,(int)strlen(name));
+}
+
+/**
  * @brief      SHOT : the display, as a PPM file : P6, then the pixels red, green, blue (the
- *             frame buffer is blue, green, red).
+ *             frame buffer is blue, green, red). It is written 4K at a time : pieces that
+ *             aren't whole sectors are slow on the SD card.
  */
 static void _Shot(void) {
     char name[FS_MAXFILENAMESIZE+1];
-    static uint8_t row[DSP_WIDTH * 3];
     if (!_Name(1,name)) { _Error("arguments",0);return; }
     uint8_t *fb = DSPGetFrameBuffer();
     if (fb == NULL) { _Error("no display",0);return; }
     int32_t e = FSCreate(name);
     int32_t h = (e < 0) ? e : FSOpen(name);
     if (h < 0) { _Error("create",h);return; }
-    char header[32];
-    snprintf(header,sizeof(header),"P6\n%d %d\n255\n",DSP_WIDTH,DSP_HEIGHT);
-    e = FSWrite(h,header,(uint32_t)strlen(header));
+    uint32_t n = (uint32_t)snprintf((char *)data,MAX_DATA,"P6\n%d %d\n255\n",DSP_WIDTH,DSP_HEIGHT);
     for (int y = 0;y < DSP_HEIGHT && e >= 0;y++) {
         const uint8_t *p = fb + y * DSP_STRIDE;
-        for (int x = 0;x < DSP_WIDTH * 3;x += 3) { row[x] = p[x+2];row[x+1] = p[x+1];row[x+2] = p[x]; }
-        e = FSWrite(h,row,sizeof(row));
+        for (int i = 0;i < DSP_WIDTH * 3 && e >= 0;i++) {
+            data[n++] = p[i - i % 3 + 2 - i % 3];
+            if (n == MAX_DATA) { e = FSWrite(h,data,n);n = 0; }
+        }
     }
+    if (e >= 0 && n > 0) e = FSWrite(h,data,n);
     FSClose(h);
     if (e < 0) _Error("write",e); else _Reply("OK");
 }
@@ -431,6 +460,9 @@ static void _Execute(void) {
     else if (strcmp(word,"MOUNT") == 0) _Mount(true);
     else if (strcmp(word,"UNMOUNT") == 0) _Mount(false);
     else if (strcmp(word,"DISK") == 0) _Disk();
+    else if (strcmp(word,"CART") == 0) _Cartridge(true);
+    else if (strcmp(word,"UNCART") == 0) _Cartridge(false);
+    else if (strcmp(word,"INSLOT") == 0) _InSlot();
     else if (strcmp(word,"SHOT") == 0) _Shot();
     else if (strcmp(word,"TYPE") == 0) _Type();
     else if (strcmp(word,"REGS") == 0) _Registers();
@@ -459,6 +491,7 @@ void CTLUpdate(void) {
             if (commandLength > 0) {
                 lastCommand = COMClock();
                 _Execute();
+                lastCommand = COMClock();                                           // (It may have taken a while.)
             }
             commandLength = 0;
         } else if (commandLength < LINE_SIZE - 1) {

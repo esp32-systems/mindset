@@ -296,7 +296,7 @@ Each stage ends with something that can be seen working.
 - README, install, getting started and limits documents, as the c65-emulator
   has.
 
-### 14. Cartridges
+### 14. Cartridges (done)
 
 - The two slots: slot 1 at 80000-9FFFF, slot 2 at C0000-DFFFF (128K each).
 - ROM cartridges: an image file of up to 128K for each slot, read from the

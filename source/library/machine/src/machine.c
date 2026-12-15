@@ -13,9 +13,9 @@
 //      Memory (documents/hardware.md, "Memory Map") :
 //
 //          00000-3FFFF     RAM, 256K (the system unit's 32K and the expansion unit's)
-//          80000-9FFFF     Cartridge slot 1 : empty, reads FF
+//          80000-9FFFF     Cartridge slot 1 (cartridge.c) ; empty, reads FF
 //          B8000-BFFFF     Video RAM, 32K
-//          C0000-DFFFF     Cartridge slot 2 : empty, reads FF
+//          C0000-DFFFF     Cartridge slot 2 ; the same
 //          F8000-FFFFF     The BIOS, 32K
 //          anything else   Open bus : reads FF, writes are lost
 //
@@ -80,6 +80,26 @@ static void _MCHMap(uint32_t start,uint32_t size,uint8_t *memory,bool writable) 
         int page = (start + offset) >> PAGE_SHIFT;
         readPage[page] = memory + offset;
         writePage[page] = writable ? memory + offset : sink;
+    }
+}
+
+/**
+ * @brief      Map a cartridge slot.
+ *
+ * @param[in]  start     The slot's first address
+ * @param[in]  size      Its size
+ * @param      memory    The cartridge (size bytes), or NULL for an empty slot
+ * @param[in]  ramStart  Where in it there is RAM,
+ * @param[in]  ramSize   and how much (whole pages)
+ */
+void MCHMapSlot(uint32_t start,uint32_t size,uint8_t *memory,uint32_t ramStart,uint32_t ramSize) {
+    if (memory != NULL) {
+        _MCHMap(start,size,memory,false);
+        _MCHMap(start + ramStart,ramSize,memory + ramStart,true);
+    } else {
+        for (uint32_t a = start;a < start + size;a += PAGE_SIZE) {
+            readPage[a >> PAGE_SHIFT] = openBus;writePage[a >> PAGE_SHIFT] = sink;
+        }
     }
 }
 
@@ -375,6 +395,7 @@ static void _MCHTypeUpdate(void) {
  */
 void MCHRunFrame(void) {
     _MCHTypeUpdate();
+    CARUpdate();                                                                    // Cartridge RAM, the same.
     DSKUpdate();                                                                    // Disks written : saved after a while.
     SUPUpdateKeys();                                                                // The keyboard, once a frame,
     CONUpdate();                                                                    // and the mouse and joysticks.

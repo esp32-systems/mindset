@@ -39,23 +39,38 @@ The keys are where they are on a PC keyboard, except for these :
 | SYS CONFIG | ALT and F11 |
 | RESET | ALT and F12 |
 
-ALT here is the left one. F12 alone is the disk menu.
+ALT here is the left one. F12 alone is the disk and cartridge menu.
 
 **SYS CONFIG** (ALT-F11) is the Mindset's own settings screen : the display (a monitor, or a television), the beeper, the order programs are looked for, the time, and the screen's position.
 
-## The disk menu
+## The disk and cartridge menu
 
-F12 opens it, and the Mindset stops while it is open.
+F12 opens it, and the Mindset stops while it is open. It shows one of four places : drive A, drive B, cartridge 1 or cartridge 2.
 
 | Key | Does |
 | --- | --- |
 | Up, Down, Page Up, Page Down | Move |
-| Return | Put that disk in the drive, or go into that directory. "(no disk)" takes the disk out. |
-| Tab | The other drive |
+| Return | Put that disk in the drive (or cartridge in the slot), or go into that directory. "(no disk)" and "(no cartridge)" take it out. |
+| Tab | The next place |
 | R | Reset the Mindset, with the disks left in |
 | F12, Escape, Backspace | Close it |
 
 What the Mindset writes to a disk goes to its file about 2 seconds after it stops writing, or at once when the disk is taken out : so wait a moment before turning the board off.
+
+## Cartridges
+
+A cartridge is a file : `.rom` for ROM, `.ram` for battery backed RAM. The Mindset looks for a program in one only when it starts, so press R in the menu after putting a ROM cartridge in. SYS CONFIG sets whether the cartridges or the disk are tried first.
+
+What is in a RAM cartridge is kept in its file, saved a second or two after it stops changing. To make a new one, 8K and empty, give `-cart1` or `control.py cart` the name of a `.ram` file that isn't there. A ROM cartridge that has RAM too keeps it in a `.ram` file with the same name.
+
+On the board, `mindset/cart1.rom` (or `cart1.ram`) and `mindset/cart2.rom` (or `cart2.ram`) are put in when it starts, if they are on the SD card.
+
+No real Mindset ROM cartridge is known to have been copied. `scripts/makecart.py` makes one from a program of your own : it must be plain 8086 code, up to 64K, that starts at offset 8 of whatever segment CS says it is in.
+
+```
+python3 scripts/makecart.py game.bin game.rom
+build/mindset -storage . -cart1 game.rom
+```
 
 ## The mouse and joysticks
 
@@ -84,6 +99,7 @@ SYS CONFIG changes the first five. Holding SHIFT down as the Mindset starts igno
 | --- | --- |
 | `-storage <dir>` | The directory for the disks and `mindset.cfg` |
 | `-disk0 <file>`, `-disk1 <file>` | The disks in drives A and B |
+| `-cart1 <file>`, `-cart2 <file>` | The cartridges in slots 1 and 2 |
 | `-fast` | Flat out, rather than at the Mindset's speed |
 | `-debug` | Start stopped, in the debugger |
 | `-control` | Let `control.py` connect (TCP port 6565) |
@@ -139,6 +155,13 @@ python3 scripts/control.py -r type 'dir\n'
 | `dir <disk> [dir]` | List the files on it |
 | `dget <disk> <file> [local]`, `dput <disk> <local> [file]` | Copy a file off it, or on to it |
 | `drm <disk> <file>` | Delete a file on it |
+
+**Cartridges** : the slots are 1 and 2.
+
+| | |
+| --- | --- |
+| `carts` | What is in each slot |
+| `cart <slot> <file>`, `uncart <slot>` | Put a cartridge in, take it out. Then `reset`, to start it. |
 
 Don't change a disk that a program is in the middle of writing to.
 
