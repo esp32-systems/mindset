@@ -99,7 +99,7 @@ downloads/                 manuals, ROMs, disks, MAME's driver (reference only)
 
 Each stage ends with something that can be seen working.
 
-### 0. Skeleton
+### 0. Skeleton (done)
 
 - Copy the environment, runtime and generic library modules from the
   c65-emulator; rename what says C65. Leave out its demos and its test apps
@@ -109,7 +109,7 @@ Each stage ends with something that can be seen working.
 - Done when: `make emulators` and `make build` both work, and the board shows
   the screen.
 
-### 1. The 80186 core
+### 1. The 80186 core (done)
 
 - All 8086 instructions, the 80186 additions (PUSH immediate, PUSHA/POPA, IMUL
   immediate, shift by immediate, INS/OUTS, ENTER/LEAVE, BOUND), the 80186

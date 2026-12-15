@@ -1,7 +1,8 @@
 # Status
 
 Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
-(the stages) and `hardware.md` (what is known of the machine).
+(the stages : each one finished is marked (done) after its title) and
+`hardware.md` (what is known of the machine).
 
 Last updated: 15th December 2026, after stage 1 (commit `fbcc6a1`).
 
