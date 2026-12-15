@@ -132,9 +132,19 @@ Each stage ends with something that can be seen working.
   status registers, IBF/OBF, F1, the host's command and data writes) and the
   8749's (the same core with an external bus read for the keyboard's data
   lines), the timer and counter, T0, T1, P1, P2.
-- Done when: a disassembly of the three ROMs reads as sensible code. The
-  supervisory and keyboard ROMs are run, and so checked, from stage 4; the
-  sound ROM is only disassembled, to learn its interface (stage 9).
+- **Speed with all the CPUs running.** On the board, run the 80186 on the BIOS
+  and the two MCS-48s on the supervisory and keyboard ROMs together, interleaved
+  a scanline at a time as the machine will be (the 80186 at 6MHz, the supervisory
+  8042 at 7.16MHz, the keyboard 8749 at 6MHz; an MCS-48 takes 15 clocks a cycle).
+  Log how fast each runs, and the time the three take together as a share of real
+  time, so the headroom left for the display, GCP, floppy and sound is known
+  before they are written. If it is too tight, decide then whether the MCS-48s go
+  on the second core, or the keyboard 8749 is replaced sooner (stage 13).
+- Done when: a disassembly of the three ROMs reads as sensible code, and the
+  three CPUs together run faster than real time on the board, with the share of a
+  core they take recorded in `status.md`. The supervisory and keyboard ROMs are
+  run properly, and so checked, from stage 4; the sound ROM is only
+  disassembled, to learn its interface (stage 9).
 
 ### 3. The machine, to the first device
 
