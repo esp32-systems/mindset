@@ -251,7 +251,7 @@ the trap handler, the sound processor's interface).
 
 **Stage 7's rest** : the disk menu, `ms211.imd`'s screen.
 Then **stage 6's rest** (checks with `15diag.imd` and Lumena, `06lumen.imd`).
-Vyper (`downloads/vyper`) needs 6, 7 and probably 9 and 10. Every start shows
+Vyper (`software/vyper.imd`) needs 6, 7 and probably 9 and 10. Every start shows
 the SYS CONFIG screen ("Power Fail" : the clock isn't written) ; ALT-RESET
 (`\r` in `-type`) leaves it.
 
@@ -337,8 +337,9 @@ trap kept as stage 8.
 - `library/control` answers `scripts/control.py` (stage 7) : the runtime's
   `-control` opens its TCP port for it.
 - The board now runs this emulator, not the C65 one.
-- `downloads/` (manuals as PDF and text, original ROM dumps, the IMD disks,
-  MAME's driver) is not committed.
+- `downloads/` (manuals as PDF and text, original ROM dumps, MAME's driver) is
+  not committed. The disk images are in `software/` (committed), lower case
+  `.imd`.
 - Not yet downloaded : the schematics on bitsavers (`pdf/mindset/schematic_set`).
 
 ## Open questions

@@ -388,11 +388,11 @@ appendices F and G) says the CSP does.
 ## Disks
 
 - The software on bitsavers is in ImageDisk (`.imd`) files
-  (`downloads/disks`, names in lower case): boot, utilities, DOS, BASIC, Lumena,
+  (`software`, names in lower case): boot, utilities, DOS, BASIC, Lumena,
   CAD Draft, Designer, 4-Point Graphics, PC Paintbrush, an animation and a
   diagnostics disk; `ms211.imd` is MS-DOS 2.11 (1985).
 - Most are 360K IBM PC format (40 cylinders, 2 sides, 9 sectors of 512 bytes).
-  `05dos.imd` is MS-DOS 2.00 (VER says so). Vyper (`downloads/vyper`) is single
+  `05dos.imd` is MS-DOS 2.00 (VER says so). Vyper (`software/vyper.imd`) is single
   sided, 36 cylinders, and its first track has ten sectors, numbered 1-9 and 12
   (copy protection, it seems).
 - The emulator reads the IMD files as they are (`disk.c`): each track a list of

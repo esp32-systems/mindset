@@ -92,7 +92,8 @@ source/
   scripts/                 control.py, bin2c.py, guide_convert.py
 documents/                 hardware.md, plan.md, status.md, and later the same
                            set the c65-emulator has (install, gettingstarted, limits)
-downloads/                 manuals, ROMs, disks, MAME's driver (reference only)
+software/                  the floppy disk images (.imd)
+downloads/                 manuals, ROMs, MAME's driver (reference only)
 ```
 
 ## Stages
@@ -375,7 +376,7 @@ line between them is no longer needed, and the only interface left is the
 - `downloads/docs/ISV_Toolkit_Guide_Oct84`: programming notes for developers.
 - `documents/roms`: the ROMs the emulator uses (the originals are in
   `downloads/firmware`).
-- `downloads/disks`: the floppy images (IMD).
+- `software`: the floppy images (IMD), in the repository.
 - `downloads/mame/mindset.cpp`: MAME's driver, reference only.
 - bitsavers `pdf/mindset/schematic_set` (TIFFs) and `Mindset_Schematics`: to be
   downloaded when the display, GCP or trap details are needed.
