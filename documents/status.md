@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 2.
+Last updated: 15th December 2026, after stage 3.
 
 ## Done
 
@@ -12,7 +12,8 @@ Last updated: 15th December 2026, after stage 2.
 | --- | --- | --- |
 | 0 | Skeleton from the c65-emulator : build, SDL runtime, hardware modules | `061c6a5` |
 | 1 | The 80186 core and disassembler, running the BIOS | `fbcc6a1` |
-| 2 | The MCS-48 core and disassembler; ROM listings; the speed with all three CPUs | `ef9a8ec`, and this |
+| 2 | The MCS-48 core and disassembler; ROM listings; the speed with all three CPUs | `ef9a8ec`, `69db6bf` |
+| 3 | The machine : memory map, the 80186's peripherals, I/O stubs, the debugger | this |
 
 ### Stage 1 in detail
 
@@ -23,7 +24,7 @@ Last updated: 15th December 2026, after stage 2.
 - `source/apps/mindset/main.c` is a **stand-in machine** for now : RAM 256K,
   video RAM, the BIOS (built in from `documents/roms/bios-1.7.rom` as
   `bios_rom.c`, made by the Makefile, not committed), I/O logged and reading FF,
-  no interrupts. Stage 3 replaces it with `library/mindset`.
+  no interrupts. (Replaced in stage 3 by `library/machine`.)
 - Checked against MAME : identical registers and addresses for the first
   239,320 BIOS instructions with MAME's I/O replayed, up to MAME's first timer
   interrupt. 28 instruction kinds covered so far; flags not compared (see below).
@@ -57,6 +58,61 @@ Last updated: 15th December 2026, after stage 2.
     and the second core is unused. The keyboard 8749 need not be replaced early.
   - These are in the BIOS's polling loop, with the MCS-48s running unconnected.
 
+### Stage 3 in detail
+
+- `source/library/machine` : the machine.
+  - `src/machine.c` : the memory map (4K page tables for reading and writing :
+    RAM 256K, video RAM, the BIOS copied into RAM, open bus FF elsewhere,
+    cartridge slots empty), the 80186 built with memory inline, and the run
+    loop : a scanline at a time, the 80186 first (stopped early when one of its
+    timers is due), then the two MCS-48s (still unconnected), then the timers
+    synced. 60 frames of 262 lines. INT1 is high on lines 242-261 and INT2 on
+    line 199, until the display (stage 5) sets them.
+  - `src/io.c` : the I/O map. The PCB goes to the 80186's peripherals; every
+    other port of `hardware.md` is a stub (reads FF / FFFF) that logs its first
+    16 accesses with CS:IP and the stage that will do it, and counts them all
+    for the five-second summary. `-replay` is here too.
+  - `MCHRunFrame()`, `MCHRun()`, `MCHStep()`, `MCHPeek()`, `MCHReset()` (see
+    `include/machine.h`).
+- `source/library/cpu80186/src/cpu80186_peripherals.c` : the 80186's on-chip
+  peripherals, from the data sheet : the PCB and its relocation, the interrupt
+  controller in master mode (priorities, masks, priority mask, in service,
+  poll, specific and non specific EOI, edge and level inputs, special fully
+  nested), the three timers (alternate, continuous, prescaled by timer 2, MC,
+  interrupts), the two DMA channels (unsynchronised, source or destination
+  synchronised, timer 2 requested, TC, interrupt), the chip select registers
+  (kept only). Not done : slave mode, cascade, the timers' external inputs (the
+  TMR IN pins are taken as high), the PCB in memory.
+- The 80186 core gained breakpoints (`cpu86.breakAddress[]`, checked only while
+  `CPU86_LINE_BREAK` is set, so they cost nothing off) and `CPU86CyclesNow()`
+  (the exact cycle count from inside `CPU86Execute()`, for the timers).
+- `source/library/cpu80186/debugger` : the debugger, adapted from the c65's (its
+  frame, keys and font). On the PC, `-debug` starts in it (not with
+  `-headless`); otherwise the Windows key, or CTRL SHIFT ALT, turns it on and F6
+  stops. F1 reset, F2 code at CS:IP, F5 run, F7 step, F8 step over (CALL, INT,
+  REP, LOOP), F9 breakpoint, hex digits for the code address (SSSS:OOOO) or with
+  SHIFT / CTRL the data address, TAB held shows the display. It shows the
+  disassembly, the registers and flags, the cycles, the interrupt controller and
+  the timers, and memory. Checked only so far as it starts (no keys can be
+  pressed headless).
+- `main.c` is now just options and a real-time loop (`-fast` for flat out); it
+  logs, every five seconds, how busy it is, CS:IP and the I/O summary.
+- **Where the BIOS waits** (the stage's check) : it sets up the 80186, waits
+  about 5 seconds for the supervisory 8042 (8282, status) and gives up, programs
+  the display (8320 / 8322) and starts the GCP (8300) twice, waits on the sound
+  8042 (82A2) for about 40 seconds, probes the module bays, the FDC and the
+  trap, then sits in INT 16h at F800:0607-0612 **waiting for a key** in the
+  keyboard buffer (0040:001A = 001C), reading the display registers twice a
+  frame.
+- Checked against MAME : with MAME's I/O replayed (the PCB's own reads now
+  answered by the emulated peripherals, MAME's values only compared), identical
+  for 239,206 instructions, to the BIOS's CPU timing loop at F800:00D5, which
+  ends 2 passes in 10,300 later than MAME's (instruction timings, 0.02%).
+- Speed : on the board, real time at 52-57% of a core (the stubs' counting of
+  about 200,000 polling reads a second is most of the rise from stage 2's 42%;
+  it goes as the devices are written). On the PC, 60-80 times real time
+  (`-fast`).
+
 ## Disassemblies
 
 `documents/disassembly` has straight disassemblies of the four ROMs (the BIOS, and
@@ -68,10 +124,11 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 3 : the machine proper**, which moves the stand-in out of `main.c` into
-`library/mindset` (keeping the scanline loop of the three CPUs) and adds the
-80186's interrupt controller, timers and DMA : the MAME comparison can then go
-past the first interrupt.
+**Stage 4 : the supervisory 8042 and the keyboard** : connect the two MCS-48s
+(the 8042's host interface at 8280-8283, its ports, INT3, T0 from the 8749's
+serial line; the 8749's key matrix from the USB keyboard). The BIOS should then
+stop waiting on 8282, and take a key at INT 16h. The supervisory ROM's
+disassembly (`documents/disassembly/supervisor-8042.lst`) is the place to start.
 
 ## Building and running
 
@@ -83,9 +140,10 @@ make upload                     # write it to the board (USB-C, /dev/ttyACM0)
 make serial                     # the board's log (picocom)
 ```
 
-- PC options : `build/mindset --help`. `-headless` (no window), `-trace <n>`
-  (MAME's trace layout), `-replay <file>` (MAME's I/O values), `-listing <dir>`
-  (the ROM disassemblies).
+- PC options : `build/mindset --help`. `-headless` (no window), `-fast` (flat
+  out), `-debug` (start in the debugger), `-trace <n>` (MAME's trace layout,
+  then stop), `-replay <file>` (MAME's I/O values), `-listing <dir>` (the ROM
+  disassemblies, then stop).
 - The PC window : the frame buffer is 640 x 400 (the Mindset's picture), scaled
   up by SDL to the largest whole multiple that fits 85% of the screen. The board's
   frame buffer is 1280 x 720 (HDMI).

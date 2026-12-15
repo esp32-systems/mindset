@@ -146,7 +146,7 @@ Each stage ends with something that can be seen working.
   run properly, and so checked, from stage 4; the sound ROM is only
   disassembled, to learn its interface (stage 9).
 
-### 3. The machine, to the first device
+### 3. The machine, to the first device (done)
 
 - The memory map: RAM, video RAM, the ROM (`documents/roms/bios-1.7.rom`,
   the two halves already combined), cartridge slots

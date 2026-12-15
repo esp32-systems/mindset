@@ -12,7 +12,9 @@
 
 #include "cpu80186.h"
 
-CPU80186STATE cpu86;                                                                // The one CPU.
+CPU80186STATE cpu86 = {                                                             // The one CPU.
+    .breakAddress = { -1,-1 }                                                       // (No breakpoints.)
+};
 
 /**
  * @brief      Set the INTR line. It is a level : while it is asserted, and interrupts are

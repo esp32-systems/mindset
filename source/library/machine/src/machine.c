@@ -1,0 +1,305 @@
+// *******************************************************************************************
+// *******************************************************************************************
+//
+//      Name :      machine.c
+//      Purpose :   The Mindset : the memory map, the 80186 (built here, with the memory
+//                  inline), and running the CPUs a scanline at a time.
+//      Date :      15th December 2026
+//      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
+//
+// *******************************************************************************************
+// *******************************************************************************************
+//
+//      Memory (documents/hardware.md, "Memory Map") :
+//
+//          00000-3FFFF     RAM, 256K (the system unit's 32K and the expansion unit's)
+//          80000-9FFFF     Cartridge slot 1 : empty, reads FF
+//          B8000-BFFFF     Video RAM, 32K
+//          C0000-DFFFF     Cartridge slot 2 : empty, reads FF
+//          F8000-FFFFF     The BIOS, 32K
+//          anything else   Open bus : reads FF, writes are lost
+//
+//      It is reached through tables of 4K pages, one for reading and one for writing, so a
+//      memory access is two array lookups (no tests) : unmapped pages read a page of FF and
+//      write to a page that is never read, and the ROM's pages write there too.
+//
+//      Time : NTSC, 60 frames of 262 lines a second, 15,720 lines. Each line the 80186
+//      (6MHz) runs 381.7 cycles, the supervisory 8042 (14.318MHz / 2, 15 clocks a machine
+//      cycle) 30.4, and the keyboard's 8749 (6MHz / 15) 25.4 ; the fractions are carried in
+//      thousandths. The 80186 runs first, then the MCS-48s catch up to the end of the line.
+//      The 80186 is also stopped when one of its timers is due, so a timer interrupts on
+//      time.
+//
+//      The frame's interrupts, until the display processor (stage 5) sets them from its
+//      registers : INT1 (vertical blank) is high for lines 242-261, INT2 (the display's
+//      programmable line) is high for line 199 (the last of the 200 shown in a field ;
+//      MAME's 398 of 400, interlaced).
+//
+// *******************************************************************************************
+// *******************************************************************************************
+
+#include "machine_local.h"
+#ifdef CPU_DEBUGGER
+#include "cpu_debugger.h"
+#endif
+
+// *******************************************************************************************
+//
+//                                          Memory
+//
+// *******************************************************************************************
+
+#define PAGE_SHIFT      (12)                                                        // 4K pages : 256 of them.
+#define PAGE_SIZE       (1 << PAGE_SHIFT)
+#define PAGE_COUNT      (0x100000 >> PAGE_SHIFT)
+
+#define RAM_SIZE        (0x40000)                                                   // At 00000
+#define VRAM_START      (0xB8000)
+#define VRAM_SIZE       (0x8000)
+#define ROM_START       (0xF8000)
+#define ROM_SIZE        (0x8000)
+
+static uint8_t *ram;                                                                // RAM_SIZE bytes
+static uint8_t *vram;                                                               // VRAM_SIZE bytes
+static uint8_t *rom;                                                                // The BIOS, ROM_SIZE bytes (a copy, in RAM)
+static uint8_t *readPage[PAGE_COUNT];                                               // Where each page is read from,
+static uint8_t *writePage[PAGE_COUNT];                                              // and written to.
+static uint8_t *openBus;                                                            // A page of FF,
+static uint8_t *sink;                                                               // and one that is written to, never read.
+
+/**
+ * @brief      Map a block of memory (whole pages) for reading, and writing if writable.
+ *
+ * @param[in]  start     Its first address
+ * @param[in]  size      Its size
+ * @param      memory    Where it is
+ * @param[in]  writable  RAM (else ROM : writes are lost)
+ */
+static void _MCHMap(uint32_t start,uint32_t size,uint8_t *memory,bool writable) {
+    for (uint32_t offset = 0;offset < size;offset += PAGE_SIZE) {
+        int page = (start + offset) >> PAGE_SHIFT;
+        readPage[page] = memory + offset;
+        writePage[page] = writable ? memory + offset : sink;
+    }
+}
+
+/**
+ * @brief      Read memory as the 80186 sees it. No device is in memory, so reading has
+ *             no side effects (the debugger and the disassembler use this).
+ *
+ * @param[in]  address  20 bit address
+ */
+uint8_t MCHPeek(uint32_t address) {
+    address &= 0xFFFFF;
+    return readPage[address >> PAGE_SHIFT][address & (PAGE_SIZE - 1)];
+}
+
+//
+//      The 80186, built here : memory inline, I/O through io.c, the interrupt type from the
+//      80186's own interrupt controller.
+//
+#define CPU86_READ8(a)      (readPage[((a) >> PAGE_SHIFT) & (PAGE_COUNT - 1)][(a) & (PAGE_SIZE - 1)])
+#define CPU86_WRITE8(a,d)   { writePage[((a) >> PAGE_SHIFT) & (PAGE_COUNT - 1)][(a) & (PAGE_SIZE - 1)] = (d); }
+#define CPU86_IN8(p)        IORead8(p)
+#define CPU86_OUT8(p,d)     IOWrite8(p,d)
+#define CPU86_IN16(p)       IORead16(p)
+#define CPU86_OUT16(p,d)    IOWrite16(p,d)
+#define CPU86_INTA()        P186Acknowledge()
+#include "cpu80186_execute.h"
+
+/**
+ * @brief      The 80186's cycles since the reset, exactly (also while it runs : for the
+ *             timers, from I/O).
+ */
+uint64_t MCHCyclesNow(void) {
+    return CPU86CyclesNow();
+}
+
+//
+//      The bus the 80186's DMA channels use.
+//
+static uint8_t _MCHDMARead(uint32_t address) { return MCHPeek(address); }
+static void _MCHDMAWrite(uint32_t address,uint8_t data) { CPU86_WRITE8(address,data); }
+static const P186BUS dmaBus = {
+    .readMemory = _MCHDMARead,.writeMemory = _MCHDMAWrite,
+    .readIO = IORead8,.writeIO = IOWrite8,.readIO16 = IORead16,.writeIO16 = IOWrite16
+};
+
+// *******************************************************************************************
+//
+//                                      The other CPUs
+//
+// *******************************************************************************************
+
+#define LINES_PER_SECOND    (MCH_LINES_PER_FRAME * MCH_FRAMES_PER_SECOND)           // 15,720
+#define SUPERVISOR_HZ       (14318180 / 2 / 15)                                     // Machine cycles a second
+#define KEYBOARD_HZ         (6000000 / 15)
+
+#define VBLANK_FIRST_LINE   (242)                                                   // INT1 high from here to the end
+#define DISPLAY_INT_LINE    (199)                                                   // INT2 high on this line
+
+static MCS48STATE supervisor;                                                       // The supervisory 8042 (UPI-41)
+static MCS48STATE keyboard;                                                         // The keyboard's 8749 : neither is
+                                                                                    // connected yet (stage 4).
+static int64_t owed86,owedSupervisor,owedKeyboard;                                  // Thousandths of a cycle, carried.
+static int lineLeft;                                                                // 80186 cycles left in this line
+static int scanline;                                                                // The line (0-261)
+static uint32_t frameCount;                                                         // Frames since the reset
+
+/**
+ * @brief      A CPU's cycles for the next scanline, the fraction carried.
+ *
+ * @param      owed  Thousandths of a cycle owed to it
+ * @param[in]  hz    Its cycles a second
+ *
+ * @return     Whole cycles.
+ */
+static inline int _MCHLineCycles(int64_t *owed,int64_t hz) {
+    *owed += hz * 1000 / LINES_PER_SECOND;
+    int run = (int)(*owed / 1000);
+    *owed -= (int64_t)run * 1000;
+    return run;
+}
+
+/**
+ * @brief      The frame's interrupt inputs, for the line starting.
+ */
+static void _MCHFrameSignals(void) {
+    P186SetInput(1,scanline >= VBLANK_FIRST_LINE);                                  // INT1 : vertical blank
+    P186SetInput(2,scanline == DISPLAY_INT_LINE);                                   // INT2 : the display's line
+}
+
+/**
+ * @brief      The end of a scanline : the MCS-48s run to it, the 80186's timers catch up,
+ *             and the next line starts (and every 262, the next frame).
+ */
+static void _MCHEndOfLine(void) {
+    MCS48Execute(&supervisor,_MCHLineCycles(&owedSupervisor,SUPERVISOR_HZ));
+    MCS48Execute(&keyboard,_MCHLineCycles(&owedKeyboard,KEYBOARD_HZ));
+    P186Sync(CPU86CyclesNow());
+    if (++scanline == MCH_LINES_PER_FRAME) {
+        scanline = 0;
+        frameCount++;
+    }
+    _MCHFrameSignals();
+    lineLeft += _MCHLineCycles(&owed86,MCH_CPU_HZ);
+}
+
+// *******************************************************************************************
+//
+//                                          Running
+//
+// *******************************************************************************************
+
+/**
+ * @brief      Run the machine for a number of 80186 cycles. The 80186 is run to the end of
+ *             each line, or to the next timer event if that is sooner.
+ *
+ * @param[in]  cycles  80186 cycles
+ *
+ * @return     The cycles run : fewer if the 80186 stopped at a breakpoint
+ *             (cpu86.breakHit).
+ */
+int MCHRun(int cycles) {
+    int done = 0;
+    while (done < cycles) {
+        uint32_t toEvent = P186CyclesToEvent(CPU86CyclesNow());
+        int slice = lineLeft;
+        if (toEvent < (uint32_t)slice) slice = (toEvent > 0) ? (int)toEvent : 1;
+        int ran = CPU86Execute(slice);
+        lineLeft -= ran;
+        done += ran;
+        if (toEvent <= (uint32_t)ran) P186Sync(CPU86CyclesNow());                   // A timer's due : now.
+        if (lineLeft <= 0) _MCHEndOfLine();
+        if (cpu86.breakHit) break;
+    }
+    return done;
+}
+
+/**
+ * @brief      Run one 80186 instruction (or take one interrupt), the rest of the machine
+ *             kept in step.
+ *
+ * @return     Cycles.
+ */
+int MCHStep(void) {
+    int ran = CPU86Execute(1);
+    lineLeft -= ran;
+    P186Sync(CPU86CyclesNow());
+    if (lineLeft <= 0) _MCHEndOfLine();
+    return ran;
+}
+
+/**
+ * @brief      Run a 60th of a second : through the debugger, if there is one.
+ */
+void MCHRunFrame(void) {
+    #ifdef CPU_DEBUGGER
+    DBGExecute(MCH_CYCLES_PER_FRAME);
+    #else
+    MCHRun(MCH_CYCLES_PER_FRAME);
+    #endif
+}
+
+uint32_t MCHFrameCount(void) { return frameCount; }
+int MCHScanline(void) { return scanline; }
+
+// *******************************************************************************************
+//
+//                                      Starting
+//
+// *******************************************************************************************
+
+/**
+ * @brief      Make the memory, copy the BIOS into RAM (quicker to read than flash, on the
+ *             board), and map it all. Once.
+ *
+ * @param[in]  roms  The ROMs
+ */
+void MCHInitialise(const MCHROMS *roms) {
+    ram = malloc(RAM_SIZE);vram = malloc(VRAM_SIZE);rom = malloc(ROM_SIZE);
+    openBus = malloc(PAGE_SIZE);sink = malloc(PAGE_SIZE);
+    if (ram == NULL || vram == NULL || rom == NULL || openBus == NULL || sink == NULL) ERROR("No memory for the Mindset");
+    memset(ram,0,RAM_SIZE);memset(vram,0,VRAM_SIZE);
+    memset(rom,0xFF,ROM_SIZE);
+    memcpy(rom,roms->bios,roms->biosSize < ROM_SIZE ? roms->biosSize : ROM_SIZE);
+    memset(openBus,0xFF,PAGE_SIZE);
+    for (int p = 0;p < PAGE_COUNT;p++) { readPage[p] = openBus;writePage[p] = sink; }
+    _MCHMap(0,RAM_SIZE,ram,true);
+    _MCHMap(VRAM_START,VRAM_SIZE,vram,true);
+    _MCHMap(ROM_START,ROM_SIZE,rom,false);
+
+    supervisor.kind = MCS48_UPI41;supervisor.name = "supervisor";
+    supervisor.rom = roms->supervisor;supervisor.romSize = (uint16_t)roms->supervisorSize;
+    keyboard.kind = MCS48_8048;keyboard.name = "keyboard";
+    keyboard.rom = roms->keyboard;keyboard.romSize = (uint16_t)roms->keyboardSize;
+    P186Initialise(&dmaBus);
+}
+
+/**
+ * @brief      Reset everything (the RAM is kept, as it is on a real machine).
+ */
+void MCHReset(void) {
+    CPU86Reset();
+    P186Reset();
+    MCS48Reset(&supervisor);
+    MCS48Reset(&keyboard);
+    IOReset();
+    owed86 = owedSupervisor = owedKeyboard = 0;
+    scanline = 0;frameCount = 0;
+    lineLeft = _MCHLineCycles(&owed86,MCH_CPU_HZ);
+    _MCHFrameSignals();
+}
+
+// *******************************************************************************************
+//
+//                                      The debugger's
+//
+// *******************************************************************************************
+
+#ifdef CPU_DEBUGGER
+int DBGMachineRun(int cycles) { return MCHRun(cycles); }
+int DBGMachineStep(void) { return MCHStep(); }
+void DBGMachineReset(void) { MCHReset(); }
+uint8_t DBGMachinePeek(uint32_t address) { return MCHPeek(address); }
+#endif

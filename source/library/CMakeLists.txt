@@ -18,7 +18,7 @@
 #       The Mindset's own parts (the 80186, the MCS-48s, the machine, its display, the GCP
 #       and the floppy controller) are added here as they are written.
 #
-set(LIBRARY_PARTS common display usb keyboard hid sound storage cpu80186 mcs48)
+set(LIBRARY_PARTS common display usb keyboard hid sound storage cpu80186 mcs48 machine)
 
 set(LIBRARY_SOURCES "")
 set(LIBRARY_INCLUDES include)
@@ -37,17 +37,15 @@ endforeach()
 #       The 80186 debugger (F6), only in applications that ask for it : CPU_DEBUGGER = 1 in the
 #       application's Makefile, which board.make passes in the environment.
 #
-set(CPU_DEBUGGER "$ENV{CPU_DEBUGGER}")
-#       (ESP-IDF refuses an include directory that does not exist, so it is only added
-#       once the debugger has been written.)
+#       Its header is always on the include path : the machine includes it only with
+#       CPU_DEBUGGER.
 #
+set(CPU_DEBUGGER "$ENV{CPU_DEBUGGER}")
 if (CPU_DEBUGGER STREQUAL "ON")
     file(GLOB debugger_sources ${CMAKE_CURRENT_LIST_DIR}/cpu80186/debugger/*.c)
     list(APPEND LIBRARY_SOURCES ${debugger_sources})
 endif()
-if (EXISTS ${CMAKE_CURRENT_LIST_DIR}/cpu80186/debugger)
-    list(APPEND LIBRARY_INCLUDES cpu80186/debugger)
-endif()
+list(APPEND LIBRARY_INCLUDES cpu80186/debugger)
 
 set(TINYUSB_VERSION 32aa284d645c0ec6645e3f3f4d79d47fbe5e1e45)
 include(${CMAKE_CURRENT_LIST_DIR}/../environment/download.cmake)

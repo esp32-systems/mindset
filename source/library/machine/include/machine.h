@@ -1,0 +1,48 @@
+// *******************************************************************************************
+// *******************************************************************************************
+//
+//      Name :      machine.h
+//      Purpose :   The Mindset : the machine around the CPUs (memory, I/O, timing).
+//      Date :      15th December 2026
+//      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
+//
+// *******************************************************************************************
+// *******************************************************************************************
+//
+//      The application gives the ROMs (MCHInitialise), resets (MCHReset), then calls
+//      MCHRunFrame() sixty times a second. Everything runs a scanline at a time : the 80186,
+//      the supervisory 8042 and the keyboard's 8749, each at its own clock (see machine.c).
+//
+//      With CPU_DEBUGGER, MCHRunFrame() goes through the 80186 debugger (F6 stops it).
+//
+// *******************************************************************************************
+// *******************************************************************************************
+
+#pragma once
+#include <stdint.h>
+#include <stdbool.h>
+
+typedef struct _MachineROMs {
+    const uint8_t *bios;uint32_t biosSize;                                          // The 80186's BIOS (32K, at F8000)
+    const uint8_t *supervisor;uint32_t supervisorSize;                              // The supervisory 8042's (2K)
+    const uint8_t *keyboard;uint32_t keyboardSize;                                  // The keyboard 8749's (2K)
+} MCHROMS;
+
+#define MCH_CPU_HZ          (6000000)                                               // The 80186's clock
+#define MCH_FRAMES_PER_SECOND (60)                                                  // NTSC
+#define MCH_LINES_PER_FRAME (262)
+#define MCH_CYCLES_PER_FRAME (MCH_CPU_HZ / MCH_FRAMES_PER_SECOND)                   // 100,000
+
+void MCHInitialise(const MCHROMS *roms);                                            // Once : the memory, the ROMs.
+void MCHReset(void);                                                                // As the reset button.
+void MCHRunFrame(void);                                                             // A 60th of a second.
+int MCHRun(int cycles);                                                             // 80186 cycles, the rest in step ;
+                                                                                    // stops early at a breakpoint.
+int MCHStep(void);                                                                  // One 80186 instruction, the same.
+uint8_t MCHPeek(uint32_t address);                                                  // Memory, as the 80186 sees it.
+uint64_t MCHCyclesNow(void);                                                        // 80186 cycles since the reset.
+uint32_t MCHFrameCount(void);                                                       // Frames since the reset.
+int MCHScanline(void);                                                              // The line being run (0-261).
+
+void MCHSetReplay(const char *file);                                                // -replay : MAME's IN values.
+void MCHLogIOSummary(void);                                                         // Log the I/O since the last call.

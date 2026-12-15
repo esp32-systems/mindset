@@ -90,6 +90,10 @@ typedef struct _CPU80186State {
     bool escTrap;                                                                   // ESC (D8-DF) traps to INT 7 : the relocation
                                                                                     // register's ET bit, set by the machine.
     volatile uint8_t lines;                                                         // Interrupt lines, CPU86_LINE_xxx
+    int32_t breakAddress[2];                                                        // The debugger's stops : 20 bit addresses
+                                                                                    // (-1 none), checked only while
+                                                                                    // CPU86_LINE_BREAK is set.
+    bool breakHit;                                                                  // CPU86Execute() ended at one of them.
     uint64_t totalCycles;                                                           // Cycles run since the reset.
 } CPU80186STATE;
 
@@ -100,6 +104,9 @@ extern CPU80186STATE cpu86;
 #define CPU86_LINE_NMI      (0x02)                                                  // NMI edge seen, not yet taken
 #define CPU86_LINE_STOP     (0x04)                                                  // CPU86StopExecution() was called : held
                                                                                     // with the lines, so one test each instruction.
+#define CPU86_LINE_BREAK    (0x08)                                                  // Breakpoints are on : before each instruction,
+                                                                                    // CS:IP is compared with breakAddress[]. Kept
+                                                                                    // with the lines too, so it costs nothing off.
 
 //
 //      Interrupt types the CPU raises itself.

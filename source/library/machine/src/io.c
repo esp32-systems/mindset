@@ -1,0 +1,243 @@
+// *******************************************************************************************
+// *******************************************************************************************
+//
+//      Name :      io.c
+//      Purpose :   The Mindset : the 80186's I/O space. The PCB goes to the 80186's
+//                  peripherals ; every other port is, for now, a stub that logs.
+//      Date :      15th December 2026
+//      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
+//
+// *******************************************************************************************
+// *******************************************************************************************
+//
+//      The ports are those of documents/hardware.md ("I/O Map"). Each device is a range
+//      in the table below. Until it is written (the stage is given), a device's reads give
+//      FF (FFFF for a word) and its writes are lost : the first IO_LOG_LIMIT accesses to
+//      each are logged, with where the CPU was, and all are counted, for
+//      MCHLogIOSummary() (which shows what the BIOS is waiting on).
+//
+//      -replay (MCHSetReplay) gives each IN the value MAME's did, from a file made by
+//      scripts/tracecompare.py, to compare the two traces : see documents/status.md.
+//
+// *******************************************************************************************
+// *******************************************************************************************
+
+#include "machine_local.h"
+
+#define IO_LOG_LIMIT    (16)                                                        // Accesses logged, for each device.
+
+typedef struct _IODevice {
+    uint16_t first,last;                                                            // Its ports
+    const char *name;                                                               // What it is,
+    const char *stage;                                                              // and the plan's stage that does it.
+    uint32_t logged;                                                                // Accesses logged so far,
+    uint32_t reads,writes;                                                          // and counted since the last summary.
+} IODEVICE;
+
+//
+//      The devices, in the order they are looked for : the last catches the rest.
+//
+static IODEVICE devices[] = {
+    { 0x0000,0x7FFF,"IBM trap","8" },
+    { 0x8040,0x8041,"trap buffer (DMA 1)","8" },
+    { 0x8048,0x8049,"trap clear interrupt","8" },
+    { 0x8050,0x8051,"FDC control","7" },
+    { 0x8054,0x8055,"FDC DMA data","7" },
+    { 0x8058,0x8059,"FDC DMA count","7" },
+    { 0x805C,0x805D,"FDC clear interrupt","7" },
+    { 0x8060,0x8061,"8272 status","7" },
+    { 0x8062,0x8063,"8272 data","7" },
+    { 0x8080,0x81FF,"module bays","10" },
+    { 0x8280,0x8283,"supervisory 8042","4" },
+    { 0x82A0,0x82A3,"sound 8042","9" },
+    { 0x8300,0x8301,"GCP start","6" },
+    { 0x8320,0x8321,"display data","5" },
+    { 0x8322,0x8323,"display control","5" },
+    { 0x0000,0xFFFF,"unknown","?" }
+};
+#define DEVICE_COUNT    ((int)(sizeof(devices) / sizeof(devices[0])))
+
+// *******************************************************************************************
+//
+//                                  -replay : MAME's values
+//
+// *******************************************************************************************
+
+static FILE *replayFile = NULL;
+
+/**
+ * @brief      Open the file of the values MAME's INs read ("port size value" lines, in hex,
+ *             size 8 or 16).
+ *
+ * @param[in]  file  The file
+ */
+void MCHSetReplay(const char *file) {
+    #ifdef RUNTIME
+    replayFile = fopen(file,"r");
+    if (replayFile == NULL) LOG("Can't open %s",file);
+    #else
+    (void)file;
+    #endif
+}
+
+/**
+ * @brief      The next value MAME read, if replaying.
+ *
+ * @param[in]  port  The port this reads (checked against MAME's)
+ *
+ * @return     The value, or -1 if not replaying (or the file has run out).
+ */
+static int _IOReplay(uint16_t port) {
+    #ifdef RUNTIME
+    if (replayFile == NULL) return -1;
+    unsigned filePort,size,value;
+    if (fscanf(replayFile,"%x %u %x",&filePort,&size,&value) != 3) {
+        fclose(replayFile);replayFile = NULL;
+        LOG("Replay : no more values");
+        return -1;
+    }
+    if (filePort != port) LOG("Replay : MAME read port %04X, this reads %04X",filePort,port);
+    return (int)value;
+    #else
+    (void)port;
+    return -1;
+    #endif
+}
+
+// *******************************************************************************************
+//
+//                                      The stubs
+//
+// *******************************************************************************************
+
+/**
+ * @brief      The device a port belongs to.
+ */
+static IODEVICE *_IOFind(uint16_t port) {
+    for (int i = 0;i < DEVICE_COUNT;i++) {
+        if (port >= devices[i].first && port <= devices[i].last) return &devices[i];
+    }
+    return &devices[DEVICE_COUNT - 1];
+}
+
+/**
+ * @brief      Log an access to a stub (the first few to each device), and count it.
+ *
+ * @param[in]  port   The port
+ * @param[in]  write  A write (else a read)
+ * @param[in]  word   A word (else a byte)
+ * @param[in]  data   What was written, or read
+ */
+static void _IOStub(uint16_t port,bool write,bool word,uint16_t data) {
+    IODEVICE *d = _IOFind(port);
+    if (write) d->writes++; else d->reads++;
+    if (d->logged < IO_LOG_LIMIT) {
+        d->logged++;
+        LOG("I/O %s %04X %s %0*X  (%s, stage %s) at %04X:%04X%s",write ? "write" : "read ",port,
+            write ? "<-" : "->",word ? 4 : 2,data,d->name,d->stage,cpu86.seg[CPU86_CS],cpu86.ip,
+            d->logged == IO_LOG_LIMIT ? " : no more logged" : "");
+    }
+}
+
+/**
+ * @brief      Log the devices reached since the last call, and how often, and start
+ *             counting again.
+ */
+void MCHLogIOSummary(void) {
+    char text[512];
+    int n = 0;
+    text[0] = '\0';
+    for (int i = 0;i < DEVICE_COUNT;i++) {
+        IODEVICE *d = &devices[i];
+        if (d->reads + d->writes == 0) continue;
+        n += snprintf(text + n,sizeof(text) - n,"%s%s %ur %uw",n ? ", " : "",d->name,(unsigned)d->reads,(unsigned)d->writes);
+        if (n >= (int)sizeof(text)) break;
+        d->reads = d->writes = 0;
+    }
+    LOG("I/O : %s",n ? text : "none");
+}
+
+/**
+ * @brief      Reset the counts (and the logging) : a reset starts again.
+ */
+void IOReset(void) {
+    for (int i = 0;i < DEVICE_COUNT;i++) devices[i].logged = devices[i].reads = devices[i].writes = 0;
+}
+
+// *******************************************************************************************
+//
+//                                      Ports
+//
+// *******************************************************************************************
+
+/**
+ * @brief      A read of the PCB while replaying : MAME's value is taken from the file, to
+ *             keep it in step, but ours is used ; the first few that differ are logged (a
+ *             check of the 80186's peripherals against MAME's).
+ *
+ * @param[in]  port  The port
+ * @param[in]  ours  Our value
+ */
+static void _IOReplayPCB(uint16_t port,uint16_t ours) {
+    static int differences = 0;
+    int mame = _IOReplay(port);
+    if (mame >= 0 && (uint16_t)mame != ours && differences < IO_LOG_LIMIT) {
+        differences++;
+        LOG("Replay : PCB %04X reads %04X here, %04X in MAME, at %04X:%04X",port,ours,(uint16_t)mame,cpu86.seg[CPU86_CS],cpu86.ip);
+    }
+}
+
+/**
+ * @brief      IN a byte.
+ */
+uint8_t IORead8(uint16_t port) {
+    if (P186IsControlBlockPort(port)) {                                             // The PCB : half a register.
+        uint16_t w = P186Read(port & 0xFE,MCHCyclesNow());
+        uint8_t b = (port & 1) ? (uint8_t)(w >> 8) : (uint8_t)w;
+        if (replayFile != NULL) _IOReplayPCB(port,b);
+        return b;
+    }
+    int replay = _IOReplay(port);
+    uint8_t data = (replay >= 0) ? (uint8_t)replay : 0xFF;
+    _IOStub(port,false,false,data);
+    return data;
+}
+
+/**
+ * @brief      OUT a byte. To the PCB, a byte at an even address writes the register with
+ *             0 above it (the 80186's registers are written whole) ; at an odd one, the high
+ *             byte, with 0 below.
+ */
+void IOWrite8(uint16_t port,uint8_t data) {
+    if (P186IsControlBlockPort(port)) {
+        P186Write(port & 0xFE,(port & 1) ? (uint16_t)(data << 8) : data,MCHCyclesNow());
+        return;
+    }
+    _IOStub(port,true,false,data);
+}
+
+/**
+ * @brief      IN a word.
+ */
+uint16_t IORead16(uint16_t port) {
+    if (P186IsControlBlockPort(port)) {
+        uint16_t w = P186Read(port & 0xFE,MCHCyclesNow());
+        if (replayFile != NULL) _IOReplayPCB(port,w);
+        return w;
+    }
+    int replay = _IOReplay(port);
+    uint16_t data = (replay >= 0) ? (uint16_t)replay : 0xFFFF;
+    _IOStub(port,false,true,data);
+    return data;
+}
+
+/**
+ * @brief      OUT a word.
+ */
+void IOWrite16(uint16_t port,uint16_t data) {
+    if (P186IsControlBlockPort(port)) {
+        P186Write(port & 0xFE,data,MCHCyclesNow());
+        return;
+    }
+    _IOStub(port,true,true,data);
+}

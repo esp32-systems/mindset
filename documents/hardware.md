@@ -106,6 +106,7 @@ The 80186's own interrupt controller, in master mode *(MAME)*:
 | INT0 | FDC interrupt or IBM trap |
 | INT1 | Vertical blank |
 | INT2 | Display interrupt: at a programmable screen position (MAME fixes it at line 398) |
+| | Until the display is written (stage 5) the emulator raises INT1 for lines 242-261 of each 262 line field and INT2 for line 199. |
 | INT3 | Supervisory 8042 (its P2 bit 7, low active) |
 | DRQ0 | FDC DMA |
 | DRQ1 | IBM trap buffer |
@@ -127,6 +128,11 @@ Beyond the 8086 instruction set, the 80186 has:
 - On chip: an interrupt controller, three 16 bit timers (timer 2 can prescale
   the others), two DMA channels, chip select logic, and the relocatable
   peripheral control block (relocation register at offset FEH).
+- How the BIOS sets them up: the PCB stays at FF00 in I/O. It masks every
+  interrupt (FF28 = 00FD), clears anything in service (eight non specific EOIs
+  to FF22), sets the chip selects (FFA0-FFA8), and runs timer 0 prescaled by
+  timer 2 to time the CPU. Once started, something reads the display
+  registers twice a frame, presumably a frame interrupt (not yet traced).
 
 ## The Display Processor
 
@@ -328,3 +334,12 @@ disassembly and the Developer's Guide should answer most of them.
   emulated as 8K of saved RAM.
 - **Power control** through the supervisory 8042.
 - **The sound processor's interface** (see Sound, Not yet known).
+- **Port 804C**: the BIOS reads a word from it at the start of its disk routine
+  (F800:0B24) and throws it away : perhaps a strobe. It is not in MAME's map.
+- **Which DMA request the floppy uses**: the table above gives DRQ0, but MAME
+  puts both the FDC and the trap on DRQ1. The BIOS's DMA set up (stages 7, 8)
+  will settle it.
+- **The 80186's timer inputs** (TMR IN0, IN1): what they are wired to. The
+  emulator takes them as held high, so the timers count; the BIOS's start up
+  (which runs timer 0 off timer 2, F800:00A0-00E3, to time the CPU) agrees with
+  MAME to 0.02%.

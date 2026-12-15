@@ -33,9 +33,10 @@
 //      OUTSW). They default to two byte accesses, port then port+1 ; a machine whose
 //      devices are 16 bits wide defines them.
 //
-//      This defines CPU86Reset() and CPU86Execute(), declared in cpu80186.h. The macros may
-//      call CPU86SetINTR(), CPU86NMI() and CPU86StopExecution(), and read the CPU's state
-//      (cpu86), which is kept up to date while it runs.
+//      This defines CPU86Reset() and CPU86Execute(), declared in cpu80186.h, and
+//      CPU86CyclesNow() for the file that includes it. The macros may call CPU86SetINTR(),
+//      CPU86NMI() and CPU86StopExecution(), and read the CPU's state (cpu86), which is kept
+//      up to date while it runs.
 //
 //      Differences from the 8086 that the 80186 has, and which are done here :
 //
@@ -124,7 +125,8 @@ static uint16_t _cpuStartIP;                                                    
                                                                                     // interrupted, starts again.
 static int _cpuSegOverride;                                                         // A segment prefix's segment, -1 if none.
 static int _cpuRep;                                                                 // REP prefix : 0 none, 0xF2 REPNE, 0xF3 REP/REPE.
-static int _cpuCycles;                                                              // Cycles left to run in this call.
+static int _cpuCycles;                                                              // Cycles left to run in this call,
+static int _cpuAskedFor;                                                            // of these. (Both 0 between calls.)
 
 static uint8_t _cpuMod,_cpuReg,_cpuRM;                                              // The ModR/M byte, in its three fields.
 static uint16_t _cpuEASeg,_cpuEAOff;                                                // Its memory operand (when mod is not 3) :
@@ -769,7 +771,8 @@ void CPU86Reset(void) {
     cpu86.halted = false;
     cpu86.inhibit = false;
     cpu86.escTrap = false;
-    cpu86.lines = 0;
+    cpu86.lines &= CPU86_LINE_BREAK;                                                // (The debugger's breakpoints stay on.)
+    cpu86.breakHit = false;
     cpu86.totalCycles = 0;
 }
 
@@ -798,7 +801,7 @@ void CPU86Reset(void) {
  * @return     The cycles actually run, which may be a few more than asked for.
  */
 _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
-    _cpuCycles = cycles;
+    _cpuCycles = _cpuAskedFor = cycles;
     cpu86.lines &= ~CPU86_LINE_STOP;                                                // (A stop asked for before : as it was.)
 
     while (_cpuCycles > 0) {
@@ -809,6 +812,13 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
             if (cpu86.lines & CPU86_LINE_STOP) {                                    // Stop asked for.
                 cpu86.lines &= ~CPU86_LINE_STOP;
                 break;
+            }
+            if (cpu86.lines & CPU86_LINE_BREAK) {                                   // The debugger : stop before an
+                int32_t here = (int32_t)((((uint32_t)_CS << 4) + _IP) & 0xFFFFF);   // instruction at a break address.
+                if (here == cpu86.breakAddress[0] || here == cpu86.breakAddress[1]) {
+                    cpu86.breakHit = true;
+                    break;
+                }
             }
             if (cpu86.lines & CPU86_LINE_NMI) {                                     // NMI, whatever IF is.
                 cpu86.lines &= ~CPU86_LINE_NMI;
@@ -1577,7 +1587,20 @@ _CPU86_JUMPTABLE KEEPINRAM(int CPU86Execute(int cycles)) {
     }
     int ran = cycles - _cpuCycles;
     cpu86.totalCycles += ran;
+    _cpuCycles = _cpuAskedFor = 0;                                                  // (So CPU86CyclesNow() is right between calls.)
     return ran;
+}
+
+/**
+ * @brief      The cycles run since the reset, exactly, even in the middle of
+ *             CPU86Execute() (from the memory and I/O macros : totalCycles only counts
+ *             each call's when it ends). For devices that must know the time when they are
+ *             reached, such as the 80186's own timers.
+ *
+ * @return     The cycles.
+ */
+static inline uint64_t CPU86CyclesNow(void) {
+    return cpu86.totalCycles + (uint64_t)(int64_t)(_cpuAskedFor - _cpuCycles);
 }
 
 #undef _AX
