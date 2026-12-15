@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+# *******************************************************************************************
+# *******************************************************************************************
+#
+#       Name :      control.py
+#       Purpose :   Control the Mindset emulator (on the board, or the runtime) from the PC.
+#       Date :      15th December 2026
+#       Author :    Paul Robson (paul@robsons.org.uk)
+#
+# *******************************************************************************************
+# *******************************************************************************************
+#
+#       From the c65-emulator's control.py, for the Mindset.
+#
+#       It talks to the control part (library/control) over the board's USB-C port, or the
+#       runtime's TCP port (build/mindset -control). The board's log is off while it does.
+#
+#       Files on the storage (the SD card ; the -storage directory in the runtime) can be
+#       listed, copied, renamed and deleted. Disk images can be put in a drive and taken
+#       out. Text can be typed, the display saved, and the 80186's registers and memory
+#       read and changed.
+#
+#       Run with no arguments, or -h, for the commands. Needs pyserial for the board.
+#
+# *******************************************************************************************
+# *******************************************************************************************
+
+import argparse,os,socket,sys,time
+
+DEFAULT_PORT = "COM3" if os.name == "nt" else "/dev/ttyACM0"
+RUNTIME_PORT = "tcp:localhost:6565"
+CHUNK = 4096                                                                    # Bytes a command carries
+DRIVES = 2
+
+class ControlError(Exception):
+    pass
+
+# *******************************************************************************************
+#
+#                               The link to the board or runtime
+#
+# *******************************************************************************************
+
+class Link:
+    def __init__(self,port,verbose = False):
+        self.verbose = verbose
+        self.buffer = b""
+        if port.startswith("tcp:"):
+            host,number = port[4:].rsplit(":",1)
+            try:
+                self.socket = socket.create_connection((host,int(number)),timeout = 5)
+            except OSError as e:
+                raise ControlError("Can't connect to {0} : is the runtime running with -control ? ({1})".format(port,e))
+            self.socket.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
+            self.serial = None
+        else:
+            try:
+                import serial
+            except ImportError:
+                raise ControlError("pyserial is needed for the board : pip install pyserial")
+            try:
+                self.serial = serial.Serial(port,115200,timeout = 0.1)
+            except serial.SerialException as e:
+                raise ControlError("Can't open {0} ({1})".format(port,e))
+            self.socket = None
+        self._Start()
+
+    def _Send(self,data):
+        if self.socket is not None:
+            self.socket.sendall(data)
+        else:
+            self.serial.write(data)
+
+    def _Receive(self):
+        if self.socket is not None:
+            self.socket.settimeout(0.1)
+            try:
+                data = self.socket.recv(65536)
+                if data == b"":
+                    raise ControlError("The connection was closed")
+                return data
+            except socket.timeout:
+                return b""
+        return self.serial.read(max(1,self.serial.in_waiting))
+
+    #
+    #       A line of the reply (the log's lines may come before it).
+    #
+    def _ReadLine(self,timeout):
+        end = time.time() + timeout
+        while b"\n" not in self.buffer:
+            if time.time() > end:
+                raise ControlError("No reply")
+            self.buffer += self._Receive()
+        line,self.buffer = self.buffer.split(b"\n",1)
+        return line.decode("latin-1").strip()
+
+    #
+    #       Start : HELLO, until it is answered, skipping any log text before it.
+    #
+    def _Start(self):
+        for attempt in range(5):
+            self._Send(b"\nHELLO\n")
+            end = time.time() + 2
+            while time.time() < end:
+                try:
+                    line = self._ReadLine(end - time.time())
+                except ControlError:
+                    break
+                if line.startswith("OK MINDSETCONTROL"):
+                    time.sleep(0.05)                                            # Anything after it : discard.
+                    self.buffer = b""
+                    self._Receive()
+                    return
+        raise ControlError("The Mindset does not answer : is the emulator running ?")
+
+    #
+    #       Send a command, return the reply after OK (or raise its error).
+    #
+    def Command(self,*words,timeout = 10):
+        text = " ".join(str(w) for w in words)
+        if self.verbose:
+            print(">",text[:100],file = sys.stderr)
+        self._Send(text.encode("latin-1") + b"\n")
+        reply = self._ReadLine(timeout)
+        if self.verbose:
+            print("<",reply[:100],file = sys.stderr)
+        if reply.startswith("ERR"):
+            raise ControlError("{0} : {1}".format(words[0],reply[4:]))
+        if not reply.startswith("OK"):
+            raise ControlError("{0} : strange reply {1}".format(words[0],reply[:40]))
+        return reply[3:]
+
+    def Close(self):
+        try:
+            self.Command("BYE",timeout = 2)
+        except Exception:
+            pass
+        if self.socket is not None:
+            self.socket.close()
+        else:
+            self.serial.close()
+
+def Hex(data):
+    return data.hex().upper() if len(data) > 0 else ""
+
+def Name(name):
+    return Hex(name.encode("latin-1"))
+
+# *******************************************************************************************
+#
+#                                   Files on the storage
+#
+# *******************************************************************************************
+
+class Storage:
+    def __init__(self,link):
+        self.link = link
+
+    def List(self,directory = "/"):
+        reply = self.link.Command("DIR",Name(directory) or "2F")
+        entries = []
+        for item in reply.split(",") if reply != "" else []:
+            kind,size,name = item.split(":",2)
+            name = bytes.fromhex(name).decode("latin-1")
+            if name not in (".",".."):
+                entries.append((name,kind == "D",int(size,16)))
+        return sorted(entries,key = lambda e: (not e[1],e[0].lower()))
+
+    def Read(self,name,offset,count):
+        return bytes.fromhex(self.link.Command("READ",Name(name),"{0:X}".format(offset),"{0:X}".format(count)))
+
+    def ReadAll(self,name,progress = None):
+        data = b""
+        while True:
+            part = self.Read(name,len(data),CHUNK)
+            data += part
+            if progress:
+                progress(len(data))
+            if len(part) < CHUNK:
+                return data
+
+    def Write(self,name,offset,data):
+        self.link.Command("WRITE",Name(name),"{0:X}".format(offset),Hex(data))
+
+    def WriteAll(self,name,data,progress = None):
+        self.link.Command("CREATE",Name(name))
+        for offset in range(0,len(data),CHUNK):
+            self.Write(name,offset,data[offset:offset+CHUNK])
+            if progress:
+                progress(offset + len(data[offset:offset+CHUNK]))
+
+    def Delete(self,name):
+        self.link.Command("DELETE",Name(name))
+
+    def Rename(self,old,new):
+        self.link.Command("RENAME",Name(old),Name(new))
+
+    def MakeDirectory(self,name):
+        self.link.Command("MKDIR",Name(name))
+
+    def Exists(self,name):
+        directory,_,leaf = name.rstrip("/").rpartition("/")
+        return any(e[0] == leaf for e in self.List(directory or "/"))
+
+    #
+    #       Make each directory on the way to a file (a/b/c.imd : a, then a/b).
+    #
+    def MakePath(self,name):
+        parts = name.strip("/").split("/")[:-1]
+        for i in range(len(parts)):
+            path = "/".join(parts[:i+1])
+            if not self.Exists(path):
+                self.MakeDirectory(path)
+
+# *******************************************************************************************
+#
+#                                       The Mindset
+#
+# *******************************************************************************************
+
+def Progress(name,total):
+    if total < CHUNK * 4 or not sys.stderr.isatty():
+        return None
+    def show(done):
+        print("\r{0} : {1}%".format(name,done * 100 // max(1,total)),end = "",file = sys.stderr)
+        if done >= total:
+            print(file = sys.stderr)
+    return show
+
+class Controller:
+    def __init__(self,link):
+        self.link = link
+        self.storage = Storage(link)
+
+    def Disk(self,drive):                                                       # The image in a drive, or None
+        reply = self.link.Command("DISK",drive)
+        return bytes.fromhex(reply).decode("latin-1") if reply != "" else None
+
+    def Same(self,a,b):
+        return a is not None and a.strip("/").lower() == b.strip("/").lower()
+
+    def Changed(self,image):                                                    # A disk image rewritten : put it
+        for drive in range(DRIVES):                                             # in again, so it is read anew.
+            if self.Same(self.Disk(drive),image):
+                self.link.Command("MOUNT",drive,Name(image))
+
+    def Type(self,text,timeout = 60):
+        data = text.encode("latin-1")
+        for start in range(0,len(data),200):
+            self.link.Command("TYPE",Hex(data[start:start+200]))
+            self.WaitTyping(timeout)
+
+    def WaitTyping(self,timeout = 60):
+        end = time.time() + timeout
+        while self.link.Command("STATUS").split()[1] == "1":
+            if time.time() > end:
+                raise ControlError("Typing took too long")
+            time.sleep(0.05)
+
+def Number(text):
+    text = text.strip().lower()
+    if text.startswith("$"):
+        return int(text[1:],16)
+    if text.startswith("0x"):
+        return int(text[2:],16)
+    if text.startswith("#"):
+        return int(text[1:])
+    return int(text,16)
+
+def Main():
+    parser = argparse.ArgumentParser(description = "Control the Mindset emulator, on the board or in the runtime.",
+        formatter_class = argparse.RawDescriptionHelpFormatter,
+        epilog = """commands:
+  ls [dir]                      list the storage (SD card)
+  get <file> [local]            copy a file from the storage
+  put <local> [file]            copy a file to the storage (making its directories)
+  rm <file>                     delete a file, or an empty directory
+  mv <old> <new>                rename a file
+  mkdir <dir>                   make a directory
+
+  mount [drive] <image>         put a disk image (.imd, or a plain .img) in drive 0 or 1
+                                (default 0)
+  umount [drive]                take the disk out (written back first if it has changed)
+  disks                         show what is in each drive
+
+  type <text>                   type text : \\n is RETURN, \\c SYS CONFIG, \\r ALT-RESET,
+                                \\p a second's pause
+  shot [local]                  the display, as a PPM file (default shot.ppm)
+  regs                          show the 80186's registers
+  peek <address> [count]        show memory (20 bit addresses), as the 80186 sees it
+  poke <address> <byte> ...     change memory (RAM only)
+  reset                         reset the Mindset (the disks stay in)
+  pause / resume                stop and start the Mindset
+
+numbers are hex ($ or 0x may go before them, # for decimal).""")
+    parser.add_argument("--port",help = "the board's port (default {0}), or tcp:host:port".format(DEFAULT_PORT))
+    parser.add_argument("-r","--runtime",action = "store_true",help = "the runtime, at " + RUNTIME_PORT)
+    parser.add_argument("-v","--verbose",action = "store_true",help = "show the commands sent")
+    parser.add_argument("command",nargs = argparse.REMAINDER)
+    args = parser.parse_args()
+    if not args.command:
+        parser.print_help()
+        return 0
+    port = args.port or (RUNTIME_PORT if args.runtime else DEFAULT_PORT)
+    try:
+        link = Link(port,args.verbose)
+        try:
+            Run(Controller(link),args.command)
+        finally:
+            link.Close()
+    except ControlError as e:
+        print(e,file = sys.stderr)
+        return 1
+    return 0
+
+def Need(words,low,high,usage):
+    if not low <= len(words) <= high:
+        raise ControlError("usage : " + usage)
+
+def Run(c,words):
+    command,words = words[0].lower(),words[1:]
+    storage = c.storage
+    if command == "ls":
+        Need(words,0,1,"ls [dir]")
+        for name,isDirectory,size in storage.List(words[0] if words else "/"):
+            print("{0:>10}  {1}".format("<DIR>" if isDirectory else size,name + ("/" if isDirectory else "")))
+    elif command == "get":
+        Need(words,1,2,"get <file> [local]")
+        local = words[1] if len(words) > 1 else os.path.basename(words[0])
+        data = storage.ReadAll(words[0])
+        open(local,"wb").write(data)
+        print("{0} : {1} bytes".format(local,len(data)))
+    elif command == "put":
+        Need(words,1,2,"put <local> [file]")
+        data = open(words[0],"rb").read()
+        name = words[1] if len(words) > 1 else os.path.basename(words[0])
+        for drive in range(DRIVES):                                             # (Not written back over it.)
+            if c.Same(c.Disk(drive),name):
+                c.link.Command("UNMOUNT",drive)
+        storage.MakePath(name)
+        storage.WriteAll(name,data,Progress(name,len(data)))
+        print("{0} : {1} bytes".format(name,len(data)))
+    elif command == "rm":
+        Need(words,1,1,"rm <file>")
+        for drive in range(DRIVES):
+            if c.Same(c.Disk(drive),words[0]):
+                c.link.Command("UNMOUNT",drive)
+        storage.Delete(words[0])
+    elif command == "mv":
+        Need(words,2,2,"mv <old> <new>")
+        storage.Rename(words[0],words[1])
+    elif command == "mkdir":
+        Need(words,1,1,"mkdir <dir>")
+        storage.MakeDirectory(words[0])
+    elif command == "mount":
+        Need(words,1,2,"mount [drive] <image>")
+        drive = int(words[0]) if len(words) == 2 else 0
+        c.link.Command("MOUNT",drive,Name(words[-1]))
+    elif command in ("umount","unmount"):
+        Need(words,0,1,"umount [drive]")
+        c.link.Command("UNMOUNT",int(words[0]) if words else 0)
+    elif command == "disks":
+        for drive in range(DRIVES):
+            print("Drive {0} : {1}".format(drive,c.Disk(drive) or "(empty)"))
+    elif command == "type":
+        Need(words,1,999,"type <text>")
+        c.Type(" ".join(words))
+    elif command == "shot":
+        Need(words,0,1,"shot [local]")
+        local = words[0] if words else "shot.ppm"
+        c.link.Command("SHOT",Name("shot.ppm"),timeout = 30)
+        data = storage.ReadAll("shot.ppm",Progress(local,1280 * 720 * 3))
+        storage.Delete("shot.ppm")
+        open(local,"wb").write(data)
+        print("{0} : {1} bytes".format(local,len(data)))
+    elif command == "regs":
+        Need(words,0,0,"regs")
+        names = ["AX","BX","CX","DX","SI","DI","BP","SP","CS","DS","ES","SS","IP","FLAGS"]
+        values = c.link.Command("REGS").split()
+        print("  ".join("{0}={1}".format(n,v) for n,v in zip(names,values)))
+    elif command == "peek":
+        Need(words,1,2,"peek <address> [count]")
+        address = Number(words[0])
+        count = Number(words[1]) if len(words) > 1 else 0x40
+        data = b""
+        while len(data) < count:
+            n = min(CHUNK,count - len(data))
+            data += bytes.fromhex(c.link.Command("MEMREAD","{0:X}".format(address + len(data)),"{0:X}".format(n)))
+        for i in range(0,len(data),16):
+            row = data[i:i+16]
+            text = "".join(chr(b) if 0x20 <= b < 0x7F else "." for b in row)
+            print("{0:05X}  {1:<48} {2}".format(address + i," ".join("{0:02X}".format(b) for b in row),text))
+    elif command == "poke":
+        Need(words,2,999,"poke <address> <byte> ...")
+        data = bytes(Number(w) & 0xFF for w in words[1:])
+        c.link.Command("MEMWRITE","{0:X}".format(Number(words[0])),Hex(data))
+    elif command == "reset":
+        c.link.Command("RESET")
+    elif command == "pause":
+        c.link.Command("PAUSE")
+    elif command == "resume":
+        c.link.Command("RESUME")
+    else:
+        raise ControlError("Unknown command {0} (-h for the commands)".format(command))
+
+if __name__ == "__main__":
+    sys.exit(Main())

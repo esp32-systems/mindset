@@ -253,6 +253,13 @@ void MCHTypeText(const char *text,int delaySeconds) {
     typeFrame = frameCount + (uint32_t)delaySeconds * MCH_FRAMES_PER_SECOND;
 }
 
+/**
+ * @brief      Is there text still to type ?
+ */
+bool MCHIsTyping(void) {
+    return typing != NULL;
+}
+
 #define TYPE_SYS_CONFIG     ('\x01')                                                // Stands for SYS CONFIG in the text,
 #define TYPE_ALT_RESET      ('\x02')                                                // and for ALT-RESET.
 

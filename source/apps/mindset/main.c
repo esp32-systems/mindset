@@ -34,6 +34,7 @@
 #include "cpu80186.h"
 #include "machine.h"
 #include "listing.h"
+#include "control_module.h"
 #ifdef CPU_DEBUGGER
 #include "cpu_debugger.h"
 #endif
@@ -181,9 +182,10 @@ int MAINPROGRAM(void) {
     uint64_t next = COMClockMicroseconds(),busy = 0,started = next;
     uint32_t frames = 0;
     while (COMAppRunning()) {
+        CTLUpdate();                                                                // Commands from the PC (control.py)
         uint64_t now = COMClockMicroseconds();
-        if (fast) next = now;                                                       // Flat out : no waiting.
-        if (now >= next) {
+        if (fast || CTLIsPaused()) next = now;                                      // Flat out : no waiting. (Paused :
+        if (now >= next && !CTLIsPaused()) {                                        // none, and no frames.)
             if (now - next > 10 * FRAME_US) next = now;                             // Too far behind : catch up.
             next += FRAME_US;
             MCHRunFrame();

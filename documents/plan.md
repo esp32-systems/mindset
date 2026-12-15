@@ -313,6 +313,13 @@ line between them is no longer needed, and the only interface left is the
 - Parallel printer module to a file.
 - The real time clock set from the host's clock.
 - Flat out mode.
+- Consider a 640 x 480 display mode on the board (HDMI) in place of 1280 x 720 :
+  the 640 x 400 picture one row a line, with 40 black rows above and below. Less
+  to draw and no uneven 3-row scaling of the 400 line modes; check monitors and
+  TVs take it.
+- Consider a hard drive : `16fmthd.imd` ("format hard disk") shows the Mindset
+  had one. Find its controller (ports, the BIOS's support, DOS's driver) from the
+  disks and the documents, and emulate it with an image file on the storage.
 
 ## Risks
 

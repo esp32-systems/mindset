@@ -227,8 +227,16 @@ Last updated: 15th December 2026, during stage 7.
   saved image.
 - Left : `ms211.imd` (MS-DOS 2.11) boots and runs, but its 640 x 200 x 2 bit
   screen shows as vertical strips (a display or GCP problem ; or it wants the IBM
-  trap, stage 8). The disk menu (the c65-emulator's) to change disks. The board
-  not yet tried with a disk.
+  trap, stage 8). The disk menu (the c65-emulator's) to change disks.
+- **The board boots MS-DOS from its SD card** (`mindset/disk0.imd`, put there with
+  `control.py`) : seen by the user, a directory listing. A disk's sectors are in
+  PSRAM : as separate small `malloc()`s they took all the internal RAM, and the
+  display's and the SD card's DMA failed.
+- **`scripts/control.py`** and `library/control` (from the c65-emulator's) : over
+  the board's USB-C port, or the runtime's TCP port 6565 (`-control`). Files on
+  the storage (`ls`, `get`, `put`, `rm`, `mv`, `mkdir`), disks (`mount`,
+  `umount`, `disks`), `type` (with `-type`'s escapes), `shot`, `regs`, `peek`,
+  `poke`, `reset`, `pause`, `resume`. The board's log is off while it talks.
 
 ## Disassemblies
 
@@ -241,7 +249,7 @@ the trap handler, the sound processor's interface).
 
 ## Next
 
-**Stage 7's rest** : the disk menu, `ms211.imd`'s screen, the board with a disk.
+**Stage 7's rest** : the disk menu, `ms211.imd`'s screen.
 Then **stage 6's rest** (checks with `15diag.imd` and Lumena, `06lumen.imd`).
 Vyper (`downloads/vyper`) needs 6, 7 and probably 9 and 10. Every start shows
 the SYS CONFIG screen ("Power Fail" : the clock isn't written) ; ALT-RESET
@@ -326,8 +334,8 @@ trap kept as stage 8.
   `source/library/CMakeLists.txt` (the board) and the `foreach` and
   `SHARED_LIB` lists in `source/runtime/CMakeLists.txt` (the PC). A new part goes
   in both.
-- The c65-emulator's `control` module (control.py) was left out; the runtime's
-  `-control` still opens its TCP port, which nothing reads until stage 12.
+- `library/control` answers `scripts/control.py` (stage 7) : the runtime's
+  `-control` opens its TCP port for it.
 - The board now runs this emulator, not the C65 one.
 - `downloads/` (manuals as PDF and text, original ROM dumps, the IMD disks,
   MAME's driver) is not committed.

@@ -40,6 +40,7 @@ int MCHRun(int cycles);                                                         
                                                                                     // stops early at a breakpoint.
 int MCHStep(void);                                                                  // One 80186 instruction, the same.
 uint8_t MCHPeek(uint32_t address);                                                  // Memory, as the 80186 sees it.
+void MCHPoke(uint32_t address,uint8_t data);                                        // (Writes to ROM are lost.)
 uint64_t MCHCyclesNow(void);                                                        // 80186 cycles since the reset.
 uint32_t MCHFrameCount(void);                                                       // Frames since the reset.
 int MCHScanline(void);                                                              // The line being run (0-261).
@@ -49,5 +50,7 @@ bool DSKInsert(int drive,const char *name);                                     
 void DSKEject(int drive);                                                           // (Written back if changed.)
 void DSKUpdate(void);                                                               // Once a frame : save written disks.
 void DSKFlush(void);                                                                // Save them all, now.
+const char *DSKName(int drive);                                                     // The image in a drive ("" : none).
 void MCHTypeText(const char *text,int delaySeconds);                                // Type, after that much machine time.
+bool MCHIsTyping(void);                                                             // Still typing ?
 void MCHLogIOSummary(void);                                                         // Log the I/O since the last call.

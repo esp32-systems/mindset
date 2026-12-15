@@ -43,7 +43,6 @@ void SUPSetGCPInterrupt(bool on);                                               
 //
 //      Memory as the 80186 sees it (machine.c), for the GCP.
 //
-void MCHPoke(uint32_t address,uint8_t data);                                        // (MCHPeek() is in machine.h.)
 
 //
 //      The graphics coprocessor (gcp.c).

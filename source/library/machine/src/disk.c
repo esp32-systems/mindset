@@ -17,7 +17,7 @@
 //      Two kinds of file are read, from the storage (a directory on the PC, the SD card on
 //      the board) :
 //
-//      -   ImageDisk (.IMD), as the Mindset's disks on bitsavers are : a text header ending
+//      -   ImageDisk (.imd), as the Mindset's disks on bitsavers are : a text header ending
 //          in 1A, then each track : its mode, cylinder, head (bits 6 and 7 : a cylinder and
 //          a head map follow), sector count, size code (128 << n), the sector numbers, then
 //          a record for each sector : 0 no data, 1 data, 2 one byte for all of it, 3-8 the
@@ -36,6 +36,9 @@
 
 #include "machine_local.h"
 #include "storage_module.h"
+#ifndef RUNTIME
+#include "esp_heap_caps.h"
+#endif
 
 #define MAX_CYLINDERS       (84)                                                    // (40 used ; a few over, for formats.)
 #define MAX_SECTORS         (32)                                                    // A track's sectors, at most.
@@ -60,11 +63,32 @@ typedef struct _Disk {
 
 static DISK disks[DSK_DRIVES];
 
+#define IO_SIZE             (4096)                                                  // Every read and write of a file
+static uint8_t ioBuffer[IO_SIZE];                                                   // goes through this, in internal RAM
+static uint32_t ioCount;                                                            // (the SD card's DMA reads and writes
+                                                                                    // it ; the disk's own memory is in
+                                                                                    // PSRAM), 4K at a time.
+
 // *******************************************************************************************
 //
 //                                          Memory
 //
 // *******************************************************************************************
+
+/**
+ * @brief      Memory for a disk : on the board in PSRAM, as malloc() gives small blocks
+ *             from the internal RAM, and a disk's 720 sectors would use it all (the
+ *             display's and the SD card's DMA then fail). Freed with free().
+ *
+ * @param      old   A block to make larger (NULL : a new one)
+ */
+static void *_DSKMemory(void *old,size_t size) {
+    #ifdef RUNTIME
+    return realloc(old,size);
+    #else
+    return heap_caps_realloc(old,size,MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    #endif
+}
 
 /**
  * @brief      Free a disk's sectors : no disk.
@@ -89,7 +113,7 @@ static uint8_t *_DSKAddSector(TRACK *t,uint8_t c,uint8_t h,uint8_t r,uint8_t n,u
     if (t->count >= MAX_SECTORS) return NULL;
     DSKSECTOR *s = &t->sector[t->count];
     s->size = (uint16_t)(128 << (n & 7));
-    s->data = malloc(s->size);
+    s->data = _DSKMemory(NULL,s->size);
     if (s->data == NULL) ERROR("No memory for a disk");
     memset(s->data,fill,s->size);
     s->c = c;s->h = h;s->r = r;s->n = n;
@@ -115,14 +139,16 @@ static uint8_t *_DSKReadFile(const char *name,uint32_t *size) {
     int32_t h = FSOpen((char *)name);
     if (h < 0) return NULL;
     uint32_t capacity = 64 * 1024,length = 0;
-    uint8_t *data = malloc(capacity);
+    uint8_t *data = _DSKMemory(NULL,capacity);
     while (data != NULL) {
-        int32_t got = FSRead(h,data + length,capacity - length);
+        uint32_t want = capacity - length;
+        int32_t got = FSRead(h,ioBuffer,want < IO_SIZE ? want : IO_SIZE);
         if (got <= 0) break;
+        memcpy(data + length,ioBuffer,(size_t)got);
         length += (uint32_t)got;
         if (length == capacity) {                                                   // Full : more room.
             capacity *= 2;
-            uint8_t *more = realloc(data,capacity);
+            uint8_t *more = _DSKMemory(data,capacity);
             if (more == NULL) { free(data);data = NULL; }
             data = more;
         }
@@ -216,6 +242,25 @@ static bool _DSKParsePlain(DISK *d,const uint8_t *data,uint32_t size) {
 // *******************************************************************************************
 
 /**
+ * @brief      Write bytes to a file, through the I/O buffer (_DSKPutEnd() writes the rest).
+ */
+static void _DSKPut(int32_t h,const void *bytes,uint32_t count) {
+    const uint8_t *p = bytes;
+    while (count > 0) {
+        uint32_t n = IO_SIZE - ioCount;
+        if (n > count) n = count;
+        memcpy(ioBuffer + ioCount,p,n);
+        ioCount += n;p += n;count -= n;
+        if (ioCount == IO_SIZE) { FSWrite(h,ioBuffer,IO_SIZE);ioCount = 0; }
+    }
+}
+
+static void _DSKPutEnd(int32_t h) {
+    if (ioCount > 0) FSWrite(h,ioBuffer,ioCount);
+    ioCount = 0;
+}
+
+/**
  * @brief      Is the disk still a plain image's layout (every track sectors 1 to n of 512
  *             bytes, in order, with their own cylinder and side) ?
  */
@@ -249,18 +294,19 @@ static void _DSKSave(DISK *d) {
         LOG("Disk : can't write %s",d->name);
         return;
     }
+    ioCount = 0;
     int sectors = d->isImageDisk ? 0 : _DSKPlainSectors(d);
     if (sectors != 0) {                                                             // Plain.
         for (int c = 0;c < 40;c++) {
             for (int s = 0;s < d->sides;s++) {
-                for (int i = 0;i < sectors;i++) FSWrite(h,d->track[c][s].sector[i].data,512);
+                for (int i = 0;i < sectors;i++) _DSKPut(h,d->track[c][s].sector[i].data,512);
             }
         }
     } else {                                                                        // ImageDisk.
         char header[sizeof(d->header) + 48];
         snprintf(header,sizeof(header),"%s\r\nWritten by the Mindset emulator\r\n\x1A",
                  d->header[0] != '\0' ? d->header : "IMD 1.18: Mindset emulator");
-        FSWrite(h,header,(uint32_t)strlen(header));
+        _DSKPut(h,header,(uint32_t)strlen(header));
         for (int c = 0;c < d->cylinders;c++) {
             for (int s = 0;s < d->sides;s++) {
                 TRACK *t = &d->track[c][s];
@@ -268,27 +314,28 @@ static void _DSKSave(DISK *d) {
                 bool maps = false;                                                  // A cylinder or head map, if
                 for (int i = 0;i < t->count;i++) maps |= (t->sector[i].c != c || t->sector[i].h != s);
                 uint8_t head[5] = { t->mode,(uint8_t)c,(uint8_t)(s | (maps ? 0xC0 : 0)),(uint8_t)t->count,t->sector[0].n };
-                FSWrite(h,head,5);
+                _DSKPut(h,head,5);
                 uint8_t list[MAX_SECTORS];
                 for (int i = 0;i < t->count;i++) list[i] = t->sector[i].r;
-                FSWrite(h,list,(uint32_t)t->count);
+                _DSKPut(h,list,(uint32_t)t->count);
                 if (maps) {
                     for (int i = 0;i < t->count;i++) list[i] = t->sector[i].c;
-                    FSWrite(h,list,(uint32_t)t->count);
+                    _DSKPut(h,list,(uint32_t)t->count);
                     for (int i = 0;i < t->count;i++) list[i] = t->sector[i].h;
-                    FSWrite(h,list,(uint32_t)t->count);
+                    _DSKPut(h,list,(uint32_t)t->count);
                 }
                 for (int i = 0;i < t->count;i++) {                                  // (IMD gives a track one size :
                     DSKSECTOR *x = &t->sector[i];                                   // the first sector's.)
                     bool same = true;
                     for (int b = 1;b < x->size && same;b++) same = x->data[b] == x->data[0];
                     uint8_t type = same ? 2 : 1;
-                    FSWrite(h,&type,1);
-                    FSWrite(h,x->data,same ? 1 : x->size);
+                    _DSKPut(h,&type,1);
+                    _DSKPut(h,x->data,same ? 1 : x->size);
                 }
             }
         }
     }
+    _DSKPutEnd(h);
     FSClose(h);
     LOG("Disk : %s written",d->name);
 }
@@ -340,6 +387,13 @@ void DSKEject(int drive) {
     if (drive < 0 || drive >= DSK_DRIVES) return;
     _DSKSave(&disks[drive]);
     _DSKClear(&disks[drive]);
+}
+
+/**
+ * @brief      The file of the disk in a drive ("" if there is none).
+ */
+const char *DSKName(int drive) {
+    return DSKPresent(drive) ? disks[drive].name : "";
 }
 
 /**
