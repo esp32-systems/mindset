@@ -377,7 +377,9 @@ to the Mindset, using https://git.sr.ht/~nkali/vision-sdk : its notes on how Vis
 
 The applications are to be redesigned so that they can be started from the hard disk, and if
 possible there is to be a cartridge version too, with the operating system and the rest on a
-cartridge.
+cartridge. Running from floppy disks is still to work as well (as VisiOn first did, from a
+hard disk it installed to : here a set of floppies that starts it with no hard disk at all,
+if it fits), so that it can be tried on a Mindset with only its two drives.
 
 Its work goes in a directory of its own, `vision`, off the repository's root (not in
 `source`, as it is a program for the Mindset rather than part of the emulator) : the tools,
@@ -410,7 +412,8 @@ is made of, and how it is installed, from the SDK's notes and what is found here
 - **Decided** : the SDK's MIT licensed code may be used for this stage, its licence kept (an
   exception to the rule that no code is copied except from /aux/claude).
 - Done when: VisiOn starts, its windows and menus work with the mouse, and its word
-  processor, spreadsheet and graph applications run.
+  processor, spreadsheet and graph applications run, from the hard disk and from floppies
+  (and from a cartridge, if that can be made to fit).
 
 ### 18. Extras (optional)
 
