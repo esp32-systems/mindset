@@ -61,18 +61,36 @@ is made of, and how it is installed, from the SDK's notes and what is found here
 
 ## What is known, and what is to find out
 
-- What VisiOn wants, from the SDK's notes : an IBM PC XT with a hard disk, a 640 x 200
-  display, and a Mouse Systems mouse on COM1, by interrupts (IRQ4).
-- How much memory it needs : the Mindset has 256K.
-- Whether it goes through DOS for the hard disk, as it must to use a virtual one, and for
-  floppies.
-- The display : whether it writes to B8000 as a CGA's, or uses the ports as well, which the
-  IBM trap (stage 8) would have to catch. Its drawing could then use the GCP.
-- It is known not to run on an IBM PC AT or in most emulators, so expect it to depend on the
-  PC's hardware and timing.
-- Its disks are encrypted and copy protected.
-- How big it is : it loads and drops pieces of its programs as it runs, so those might be
-  read from floppies one at a time, or from a cartridge in place of the disk.
+From the SDK's notes (`note/index.md`, the `braindump`) and `hardware.md` :
+
+- **What VisiOn is** : `VISION.EXE` (VisiHost, the kernel, for MS-DOS 2.0) and the files
+  in `VISI_ON` (`SEG00000.VOS` holds the installed programs, `RESERVED.VOS`, `PROGRAMS.VOS`,
+  `SEGMENTS.VOS`). Programs are position independent code segments, called across by
+  INT C1H / C2H through "magic pointers", with system calls by INT C0H (arguments on the
+  stack). It swaps code segments in and out as it runs.
+- **The disks** are XOR encrypted, and copy protected by sectors out of bounds. The SDK's
+  tools decrypt them, and the test application's `copyprotection.asm` replaces the check
+  (`00001001.VOS`), so programs install from ordinary disks. An unprotected, installed copy
+  with an AT patch exists (ToastyTech), which runs in 86Box and PCem.
+- **The display** : it draws into a CGA's 640 x 200 memory at B8000, interlaced, itself.
+  The Mindset's IBM mode shows that layout, and the IBM trap catches the CGA's ports
+  (3D4-3DA). So this may work as it is ; if it is too slow, a driver that draws with the
+  GCP is a later improvement.
+- **The mouse** : a Mouse Systems mouse on COM1, by interrupts (IRQ4, INT 0CH), its driver
+  in `VISION.EXE` (at 1A68:0000 as loaded ; the buttons at 1F21B). The Mindset has no COM1
+  without a serial module, and no IRQ4 at all, so the driver is replaced : one that asks
+  the BIOS (INT EEH, AH=1FH) and puts the movement and buttons where VisiOn's would. The
+  SDK's patch for Bochs shows the mouse checks at start up that must be passed.
+- **Memory** : VisiOn is thought to want 512K (to be checked) ; the Mindset has 256K. Its
+  swapping may let it run in less : this is the first thing to find out, as it decides
+  whether the rest can be done.
+- **The keyboard, the timer and the disk** : through DOS and the BIOS, or the IBM ports
+  (60, 40-43), which the IBM trap catches. Which it uses is to be found.
+- It fails on an IBM PC AT and in most emulators : expect it to depend on the XT's
+  hardware and timing (the AT patch shows where).
+- **How big it is** : the installed files are about 1MB (`SEG00000.VOS` 777,728,
+  `RESERVED.VOS` 200,000). That rules out a 256K cartridge for all of it, and two 360K
+  floppies hold it only if the applications are split across them.
 
 ## Steps
 
@@ -86,6 +104,10 @@ SDK's notes. Add up its files' sizes, for the floppy and cartridge versions.
   how big the parts that must be in memory at once are.
 
 ### 2. Installing it on the hard disk
+
+First of all, whether it starts in 256K at all (see Memory). If not, either the emulator
+gets more memory as an option (no longer a real Mindset), or VisiOn's memory is cut down,
+or the stage stops here : that is to be decided then.
 
 Install it on the virtual hard drive as it would be on an XT, by its own installer if
 that runs, or by the tools if it doesn't. Run it on the emulator's IBM trap to see how far
