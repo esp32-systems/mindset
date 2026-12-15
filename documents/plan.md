@@ -290,10 +290,31 @@ line between them is no longer needed, and the only interface left is the
 ### 14. Extras (optional)
 
 - RS-232 module (an 8250) on the UEXT connector / a TCP port.
-- NVRAM cartridges (8K, saved to a file).
 - Parallel printer module to a file.
 - The real time clock set from the host's clock.
 - Flat out mode.
+
+### 15. Cartridges
+
+Can be done any time after stage 7. The stage numbers above are kept, as the
+documents refer to them.
+
+- The two slots: slot 1 at 80000-9FFFF, slot 2 at C0000-DFFFF (128K each).
+- ROM cartridges: an image file of up to 128K for each slot, read from the
+  storage (a directory on the PC, the SD card on the board). No real ROM
+  cartridge has been dumped, so the layout the BIOS looks for comes from the BIOS
+  (how it finds a cartridge and boots from it) and the Developer's Guide.
+- RAM (NVRAM) cartridges: 8K of battery-backed RAM, kept in a file and written
+  back after writes (as the disks are), so it survives a restart. Cartridges with
+  both RAM and ROM.
+- The BIOS's RAM cartridge commands from the guide's section 8 (format, get
+  entry, put entry, read, write) used as the check, with the file-structured
+  format of tables 8-1 and 8-2.
+- `-cart1` and `-cart2` on the PC. The disk menu also lets you put cartridges in
+  and take them out.
+- Document the slots and the cartridge header in `hardware.md`.
+- Done when: the BIOS finds a cartridge image and starts it, and a RAM
+  cartridge formatted through the BIOS keeps its files after a restart.
 
 ## Risks
 
