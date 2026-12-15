@@ -16,7 +16,8 @@
 #                                        documents/developers-guide.pdf
 #
 #       (A target ending .md writes the Markdown instead : the PDF is made from it. The PDF
-#       needs reportlab.)
+#       needs reportlab, and pdftoppm for the figures, which are cut from the scanned PDF :
+#       the text file's name with .pdf, or a third argument.)
 #
 #       What it does, page by page and then line by line :
 #
@@ -25,11 +26,11 @@
 #           and a contents list is made from the headings instead ;
 #       -   drops each page's number (1-4, 4-28 ...) at its foot ;
 #       -   drops the text the OCR found in the figures (the line ranges are listed below,
-#           found by hand), leaving the figure's caption as a note ;
+#           found by hand), and puts in their place the pictures, cut from the scan ;
 #       -   joins lines into paragraphs (joining words split by a hyphen at a line's end),
 #           and joins paragraphs split by a page break ;
 #       -   makes headings (Section n, CAPITALS, Title Case lines, and the command headings
-#           "NAME -- Int. EFH, (AH) = nnH") ;
+#           "NAME -- Int. EFH, (AH) = nnH"), in mixed case ;
 #       -   makes the command layouts ("Function:", "Description:", "Input Parameters:" ...)
 #           bold labels, register entries ("(AL) is ...") a list, and bullets a list ;
 #       -   keeps tables (blocks whose lines are in columns) as they are, in a fixed width
@@ -41,6 +42,7 @@
 # *******************************************************************************************
 # *******************************************************************************************
 
+import os
 import re
 import sys
 
@@ -48,19 +50,33 @@ FIRST_PAGE = 10                                                                 
 LAST_PAGE = 243                                                                     # 10 to 243 of the PDF.
 
 #
-#       The figures : (PDF page, first line, last line) of the OCR's text from the picture,
-#       counted from 0 in the page (as pdftotext -layout gives it), and the caption.
+#       The figures : PDF page : (first line, last line) of the OCR's text from the picture,
+#       counted from 0 in the page (as pdftotext -layout gives it), the caption, and where
+#       the picture is on the scanned page, in points from its top left (x0, y0, x1, y1 ;
+#       from the OCR's line positions, pdftotext -bbox-layout), to be cut out of the scan
+#       and put in the PDF.
 #
 FIGURES = {
-    13:  (0, 90, "Figure 1-1: System block diagram"),
-    75:  (22, 53, "Figure 4-1: Definition of bits within a color palette entry"),
-    77:  (10, 26, "Figure 4-2: Screen layout of the Mindset Personal Computer"),
-    108: (4, 67, "Figure 4-3: Operation of the BLT COPY command"),
-    132: (9, 46, "Figure 4-4: Operation of BLT FILLED ELLIPSES command"),
-    166: (12, 28, "Figure 6-1: Mindset Keyboard"),
-    167: (12, 32, "Figure 6-2: System configuration screen"),
-    214: (13, 32, "Figure 10-1: Cursor shape definition"),
+    13:  (0, 90, "Figure 1-1: System block diagram", (40, 58, 572, 647)),
+    75:  (22, 53, "Figure 4-1: Definition of bits within a color palette entry", (68, 326, 548, 496)),
+    77:  (10, 26, "Figure 4-2: Screen layout of the Mindset Personal Computer", (60, 180, 552, 388)),
+    108: (4, 67, "Figure 4-3: Operation of the BLT COPY command", (74, 132, 546, 645)),
+    132: (9, 46, "Figure 4-4: Operation of BLT FILLED ELLIPSES command", (100, 196, 504, 500)),
+    166: (12, 28, "Figure 6-1: Mindset Keyboard", (100, 232, 448, 488)),
+    167: (12, 32, "Figure 6-2: System configuration screen", (140, 242, 470, 568)),
+    214: (13, 32, "Figure 10-1: Cursor shape definition", (148, 242, 492, 462)),
 }
+FIGURE_DPI = 200                                                                    # The pictures' resolution.
+
+#
+#       Headings in capitals are put in mixed case ; these words stay in capitals.
+#
+ACRONYMS = {"CPU", "RAM", "ROM", "BIOS", "GCP", "I/O", "IO", "RS", "CSP", "AM", "FM", "ASCII", "TV", "RGB",
+            "VBLANK", "DOS", "IBM", "BLT", "BLTS", "DMA", "CRT", "PC", "RT", "ID", "DTR", "DSR", "CTS", "RTS",
+            "LED", "PAL", "NTSC", "EEH", "EFH", "AH", "AL", "INT", "FCB", "FAT", "UART", "XON", "XOFF", "CR",
+            "LF", "D/A", "A/D", "II", "III", "IV"}
+SMALL_WORDS = {"a", "an", "and", "the", "of", "to", "in", "on", "for", "with", "or", "by", "as", "at", "from",
+               "into", "per", "vs"}
 
 #
 #       The OCR's mistakes put right : (pattern, replacement), as regular expressions, in
@@ -108,6 +124,7 @@ FIXES = [
     (r"\b(\d+)BK\b", r"\g<1>8K"),
     (r"\b[hm]ihdset\b", "mindset"),
     (r"\b[HM]IHDSET\b", "MINDSET"),
+    (r"\bMOde\b", "Mode"),
     (r"\bj\.nterlaced\b", "interlaced"),
     (r"\bMiridset\b", "Mindset"),
     (r"\bcqhhands\b", "commands"),
@@ -180,6 +197,39 @@ def command_heading(text):
     return None
 
 
+def mixed_case(text):
+    """A heading in capitals in mixed case ("THE CPU, RAM, AND ROM" : "The CPU, RAM, and ROM").
+    Headings already in mixed case, numbers (00H, 8-bit) and acronyms are left."""
+    section = re.match(r"^((?:Section \d+|Appendix [A-Z]): )(.*)$", text)          # "Section 1: INTRODUCTION"
+    if section:
+        return section.group(1) + mixed_case(section.group(2))
+    letters = [c for c in text if c.isalpha()]
+    if not letters or sum(c.isupper() for c in letters) < len(letters) * 0.8:
+        return text                                                                 # (Already mixed.)
+
+    def word_case(word, first):
+        core = word.strip("()[],.:;\"'")
+        if not core or not any(c.isalpha() for c in core) or any(c.isdigit() for c in core) \
+                or core.upper() in ACRONYMS:
+            return word                                                             # 00H, (AH), RS-232-C ...
+        if "/" in core and core.upper() not in ACRONYMS:                            # ATTRIBUTE/CHARACTER
+            return "/".join(word_case(part, first) for part in word.split("/"))
+        if "-" in core:                                                             # MINDSET-NATIVE
+            return "-".join(word_case(part, first and i == 0) for i, part in enumerate(word.split("-")))
+        lower = word.lower()
+        if not first and core.lower() in SMALL_WORDS:
+            return lower
+        at = next(i for i, c in enumerate(lower) if c.isalpha())
+        return lower[:at] + lower[at].upper() + lower[at + 1:]
+
+    words = text.split(" ")
+    out = []
+    for i, word in enumerate(words):
+        first = i == 0 or (i > 0 and words[i - 1].endswith((":", "--")))            # After "Section 1:".
+        out.append(word_case(word, first))
+    return " ".join(out)
+
+
 def fix(text):
     """The OCR's mistakes, put right."""
     for pattern, replacement in FIXES:
@@ -195,7 +245,7 @@ def pages_of(text):
         lines = pages[number - 1].split("\n")
         lines = [line.rstrip() for line in lines]
         if number in FIGURES:                                                       # The figure's text,
-            first, last, caption = FIGURES[number]                                  # for its caption.
+            first, last, caption, box = FIGURES[number]                             # for its caption.
             lines = lines[:first] + ["", "\x01" + caption, ""] + lines[last + 1:]
             lines = [line for line in lines if not CAPTION.match(line.strip()) or not line.strip().startswith("Figure")]
         while lines and lines[-1].strip() == "":                                    # The page number at
@@ -331,7 +381,7 @@ class Writer:
         self.out.append("")
 
     def heading(self, level, text):
-        text = fix(text).lstrip(" .,'`")
+        text = mixed_case(fix(text).lstrip(" .,'`"))
         anchor = re.sub(r"[^a-z0-9 -]", "", text.lower()).strip().replace(" ", "-")
         self.contents.append((level, text, anchor))
         self.out.append("#" * level + " " + text)
@@ -511,7 +561,19 @@ def inline(text):
     return text
 
 
-def write_pdf(lines, contents, target):
+def figure_image(scan, page, box, folder):
+    """Cut a figure out of the scanned PDF (pdftoppm, at FIGURE_DPI) : the PNG's name."""
+    import subprocess
+    scale = FIGURE_DPI / 72.0
+    x0, y0, x1, y1 = box
+    stem = os.path.join(folder, "figure%d" % page)
+    subprocess.run(["pdftoppm", "-r", str(FIGURE_DPI), "-f", str(page), "-l", str(page), "-gray", "-png",
+                    "-singlefile", "-x", str(int(x0 * scale)), "-y", str(int(y0 * scale)),
+                    "-W", str(int((x1 - x0) * scale)), "-H", str(int((y1 - y0) * scale)), scan, stem], check=True)
+    return stem + ".png"
+
+
+def write_pdf(lines, contents, target, scan):
     """The Markdown made above (a small part of it : headings, paragraphs, lists and fixed
     width blocks) as a PDF, A4 : a contents list, bookmarks for the headings, page numbers."""
     from reportlab.lib.pagesizes import A4
@@ -520,6 +582,11 @@ def write_pdf(lines, contents, target):
     from reportlab.platypus import BaseDocTemplate, Frame, PageTemplate, Paragraph, Preformatted, Spacer, \
         PageBreak, KeepTogether
     from reportlab.platypus.tableofcontents import TableOfContents
+    from reportlab.platypus import Image
+    from reportlab.lib.enums import TA_CENTER
+    import tempfile
+    folder = tempfile.mkdtemp()                                                     # For the figures.
+    captions = {caption: (page, box) for page, (_, _, caption, box) in FIGURES.items()}
 
     styles = getSampleStyleSheet()
     body = ParagraphStyle("body", parent=styles["BodyText"], fontName="Times-Roman", fontSize=10.5,
@@ -538,6 +605,7 @@ def write_pdf(lines, contents, target):
     }
     title = ParagraphStyle("title", parent=heads[1], fontSize=24, leading=30, spaceAfter=14)
     note = ParagraphStyle("note", parent=body, fontName="Times-Italic", fontSize=9.5, leading=12)
+    figure_caption = ParagraphStyle("caption", parent=note, alignment=TA_CENTER, spaceBefore=4, spaceAfter=10)
 
     class Guide(BaseDocTemplate):
         """Headings go in the contents (levels 1 and 2) and the bookmarks (all)."""
@@ -567,9 +635,8 @@ def write_pdf(lines, contents, target):
 
     story = [Paragraph("Mindset Software Developer's Guide", title),
              Paragraph(inline("Made from the OCR text of the scanned guide (bitsavers) by "
-                              "`scripts/guide_convert.py`. The figures are left out (see the scanned "
-                              "PDF), and the OCR's mistakes are only partly put right : check the scan "
-                              "where it matters."), note),
+                              "`scripts/guide_convert.py`, with the figures cut from the scan. The OCR's "
+                              "mistakes are only partly put right : check the scan where it matters."), note),
              Spacer(1, 8)]
     toc = TableOfContents()
     toc.levelStyles = [ParagraphStyle("toc1", parent=body, fontName="Helvetica-Bold", fontSize=10, leading=13),
@@ -616,12 +683,25 @@ def write_pdf(lines, contents, target):
         if re.match(r"^\*\*[^*]+:\*\*$", line):                                    # A label : kept with
             story.append(KeepTogether([Paragraph(inline(line), body)]))             # what follows.
             continue
+        figure = re.match(r"^\*\[(Figure [^:]+: .*?) : a picture, in the PDF\.\]\*$", line)
+        if figure and figure.group(1) in captions and scan:                         # A figure : the picture,
+            page, box = captions[figure.group(1)]                                   # at the scan's size (or
+            width, height = box[2] - box[0], box[3] - box[1]                        # smaller, to fit).
+            fit = min(1.0, doc.width / width, (doc.height * 0.85) / height)
+            picture = Image(figure_image(scan, page, box, folder), width=width * fit, height=height * fit)
+            story.append(KeepTogether([Spacer(1, 4), picture, Paragraph(inline(figure.group(1)), figure_caption)]))
+            continue
         story.append(Paragraph(inline(line), note if line.startswith("*[") else body))
     doc.multiBuild(story)
+    import shutil
+    shutil.rmtree(folder)
 
 
 def main():
     source, target = sys.argv[1], sys.argv[2]
+    scan = sys.argv[3] if len(sys.argv) > 3 else os.path.splitext(source)[0] + ".pdf"  # For the figures.
+    if not os.path.exists(scan):
+        scan = None
     text = open(source, encoding="utf-8", errors="replace").read()
     lines = join_pages(pages_of(text))
     writer = Writer()
@@ -630,7 +710,7 @@ def main():
         convert_block(block, writer, state)
 
     if target.endswith(".pdf"):                                                     # The PDF,
-        write_pdf(writer.out, writer.contents, target)
+        write_pdf(writer.out, writer.contents, target, scan)
         return
     head = ["# Mindset Software Developer's Guide", "",                             # or the Markdown.
             "*Converted from the OCR text of the scanned guide (bitsavers), by "

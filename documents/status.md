@@ -190,10 +190,10 @@ Last updated: 15th December 2026, after stage 4.
   Load Priority, screen position, time, "RAM = 256k bytes", "Power Fail" : the
   clock isn't written, stage 10's area). Board : real time, 72% busy.
 - `documents/developers-guide.pdf` : the Software Developer's Guide as a clean PDF
-  (A4, 119 pages, contents, bookmarks), made from the OCR text (`downloads/docs/Mindset_Software_Developers_Guide.txt`)
+  (A4, 125 pages, contents, bookmarks, mixed case headings, the figures cut from the scan), made from the OCR text (`downloads/docs/Mindset_Software_Developers_Guide.txt`)
   by `scripts/guide_convert.py` : flowing paragraphs, headings and a
   contents list, the command layouts as labels and lists, tables kept, the
-  figures' text left out, many OCR mistakes put right (not all : check the PDF
+  figures' OCR text replaced by the pictures, many OCR mistakes put right (not all : check the PDF
   where it matters).
 - The GCP's interrupt : global mode bit 1 asks for it ; it shares INT3 with the
   8042 and reads on the 8042's P1 bit 7, cleared by writing 8340 (worked out
