@@ -1,0 +1,345 @@
+# Mindset Emulator Plan
+
+## Goal
+
+Emulate a Mindset computer (1984, 80186) well enough to start its BIOS, boot
+Mindset MS-DOS 2.11 from the archived floppy images, and run its graphics
+software (Lumena, Designer, the demonstration disk), on the PC (SDL3) and on the Olimex
+ESP32-P4-PC.
+
+Hardware facts are in `hardware.md`.
+
+## Rules
+
+- **No copied code** except from `/aux/claude` (chiefly `/aux/claude/c65-emulator`).
+  MAME's driver, the manuals and anything else on the web are references for how
+  the hardware behaves; the code is written new. The 80186 and MCS-48 cores are
+  written from the Intel manuals.
+- **Comment heavily**: the c65-emulator's banner at the top of every file (name,
+  purpose, date, author), a comment on every function, on every structure field,
+  and on every line whose purpose is not plain. A register write says which bits
+  do what. Where a behaviour comes from a manual or from MAME, say which.
+- The c65-emulator's coding conventions, layout and Makefiles.
+- **No demos and no test programs**, to begin with. Nothing is written for the
+  Mindset to run, and there are no test apps for the cores. Each part is
+  checked by running the Mindset's own software (the BIOS, its diagnostics, DOS
+  and the applications) and, where it helps, by comparing with what MAME shows
+  when it runs the same thing (MAME run as a program, not its code).
+
+## Approach
+
+- C, laid out as the c65-emulator is: library modules, one app, and a runtime
+  that is the hardware abstraction layer (SDL3 on the PC, ESP-IDF on the board).
+  The same machine code runs on both.
+- **Take from the c65-emulator unchanged** (or nearly): `common`, `display`
+  (HDMI), `usb`, `keyboard`, `hid`, `sound`, `storage`, `control`, the runtime,
+  `source/environment` and the Makefiles, the debugger's frame, the disk menu,
+  and the scripts (`control.py`, `bin2c.py`).
+- **Write new**: the 80186 core, an MCS-48 (8042/8749) core, the Mindset
+  machine (memory, I/O, interrupts), the display processor, the GCP, the 8272
+  floppy controller, the custom sound processor (as a synthesiser), and an IMD
+  to IMG converter.
+- **Run two microcontrollers' real ROMs** (supervisory 8042, keyboard 8749)
+  on an MCS-48 core, rather than imitating them. Their protocols with the 80186
+  are not documented; their ROMs are 2K each and the core is small. Later
+  (stage 13), once the machine boots, the two can be replaced together by code
+  that does what they do, using a log of what passes between them and the 80186
+  as the specification.
+- **Emulate what the sound 8042 does, not the 8042 itself.** The Developer's
+  Guide (section 5, appendices F and G) describes it as a sound chip: four
+  modes, 26 registers, the voices, envelopes, AM, FM, ramping, noise and the
+  sine table. It becomes a synthesiser that makes samples at the output rate.
+  The bytes the 80186 sends it (choosing a mode, setting registers, see-through
+  data) are not documented, and must be read from the BIOS's INT EEH handler and
+  a disassembly of the sound ROM, so that programs that write to it directly
+  work too.
+- Emulate the 8272 at the level of its commands, reading and writing sectors of
+  plain 360K images; no bit level emulation.
+- Time the machine a scanline at a time, as the c65-emulator does: each
+  processor runs a line's worth of its cycles (the 80186 about 381 at 6MHz,
+  60Hz, 262 lines), then the display draws the line.
+
+## Feasibility on the ESP32-P4
+
+- The 80186 at 6MHz averages about 1 million instructions a second. The
+  c65-emulator runs a 3.5MHz 4510 in 65% of a core; an 80186 instruction does
+  more work (ModR/M decoding, segments), so expect it to take most of one core.
+  It must be measured early (stage 1 on the board).
+- The two MCS-48s together run about 0.9 million simple instructions a
+  second: cheap, but not free. They can run on the second core with the sound if
+  need be.
+- The sound synthesiser costs a few voices per output sample, and needs no
+  processor running behind it.
+- Memory is small: 256K RAM, 32K video RAM, 32K ROM, 6K of MCU ROM.
+- **Display**: 1280 x 720. The 200 line modes are shown 3 rows per line (600
+  rows); the 400 line modes alternately 2 and 1 rows (600). 640 pixels across are
+  doubled, 320 quadrupled: 1280. The border fills the 60 rows above and below.
+
+## Layout
+
+```
+source/
+  apps/mindset/            the emulator (main.c, help.txt, the ROMs as C arrays)
+  library/cpu80186/        80186 core, disassembler
+  library/mcs48/           8042 / 8749 core, disassembler, UPI-41 host interface
+  library/mindset/         the machine: memory, I/O, 80186 peripherals, trap,
+                           modules, cartridges, keyboard matrix, debugger hooks
+  library/mindvideo/       display processor: modes, palette, border, interrupts
+  library/gcp/             graphics coprocessor
+  library/fdc8272/         floppy controller and drives
+  library/(c65 modules)    common, display, usb, keyboard, hid, sound, storage, control
+  runtime/                 SDL3 runtime (from the c65-emulator)
+  scripts/                 imdtoimg.py, control.py, bin2c.py
+documents/                 spec.md, hardware.md, plan.md, and later the same
+                           set the c65-emulator has (install, gettingstarted, limits)
+downloads/                 manuals, ROMs, disks, MAME's driver (reference only)
+```
+
+## Stages
+
+Each stage ends with something that can be seen working.
+
+### 0. Skeleton
+
+- Copy the environment, runtime and generic library modules from the
+  c65-emulator; rename what says C65. Leave out its demos and its test apps
+  (testcpu, testdisplay, testsound and the rest).
+- The mindset app opens the window (PC) or the HDMI screen (board), fills it
+  with a colour and reads the keyboard.
+- Done when: `make emulators` and `make build` both work, and the board shows
+  the screen.
+
+### 1. The 80186 core
+
+- All 8086 instructions, the 80186 additions (PUSH immediate, PUSHA/POPA, IMUL
+  immediate, shift by immediate, INS/OUTS, ENTER/LEAVE, BOUND), the 80186
+  differences (shift counts masked to 5 bits, interrupt 6 on unknown opcodes),
+  segment prefixes, REP, the flags (including the undefined ones as an 80186
+  leaves them, where known), interrupts, NMI, single step, and cycle counts from
+  Intel's 80186 data sheet.
+- Memory and I/O through callbacks; byte and word accesses.
+- A disassembler, for the debugger and for traces.
+- Checked by running the BIOS (stage 3 onwards): its own start up tests of the
+  CPU, RAM and ROM checksum are the first test of the core. A wrong result shows
+  in a trace, compared by hand with the manuals and with MAME's debugger on the
+  same ROM.
+- Done when: it disassembles the BIOS correctly, and runs the BIOS's opening
+  code on the board faster than 6MHz.
+
+### 2. The MCS-48 core
+
+- The 8048 instruction set with the 8042's UPI-41 additions (the DBB data and
+  status registers, IBF/OBF, F1, the host's command and data writes) and the
+  8749's (the same core with an external bus read for the keyboard's data
+  lines), the timer and counter, T0, T1, P1, P2.
+- Done when: a disassembly of the three ROMs reads as sensible code. The
+  supervisory and keyboard ROMs are run, and so checked, from stage 4; the
+  sound ROM is only disassembled, to learn its interface (stage 9).
+
+### 3. The machine, to the first device
+
+- The memory map: RAM, video RAM, the ROM (`documents/roms/bios-1.7.rom`,
+  the two halves already combined), cartridge slots
+  (empty), open bus elsewhere.
+- The 80186 peripherals: the control block and its relocation, the interrupt
+  controller (master mode), the three timers, the two DMA channels.
+- Every I/O port in `hardware.md` as a stub that logs what it gets.
+- A debugger: the c65-emulator's frame with the 80186's registers, the
+  disassembly, memory, breakpoints, step and step over.
+- Done when: the BIOS runs from reset (FFFF0) and the log shows where it waits.
+
+### 4. The supervisory 8042 and the keyboard
+
+- The supervisory 8042 and keyboard 8749 running their ROMs, joined through T0,
+  the 80186 talking to the 8042 at 8280 and taking INT3.
+- The keyboard matrix filled from the PC keyboard, mapped by position. The map
+  comes from the Developer's Guide (Appendix C, scan codes) and MAME's input
+  list.
+- The LEDs in the log (and later on screen).
+- Done when: the BIOS gets past the keyboard and clock checks.
+
+### 5. The display processor
+
+- The control and data registers, the palette (512 colours), the border and the
+  screen position, all the native modes and the IBM layouts, the two frame
+  buffers.
+- Vertical blank (INT1) and the display interrupt at its set position (INT2).
+- The register-5 status bit the BIOS waits for.
+- Drawn a line at a time into the c65-emulator's frame buffer, scaled as above.
+- Done when: the BIOS's start up screen and the SYS CONFIG screen show.
+
+### 6. The graphics coprocessor
+
+- The command area at BFD74, the parameter block, all the logic modes, pixel
+  widths, transparency, masks, pattern fill, fast copy and the status bits.
+- Then what MAME leaves out, worked out from the Developer's Guide's GCP
+  commands and the BIOS: right to left, collision detection and clipping, the
+  GCP interrupt.
+- Instant at first; a rough time per word later, if software depends on it.
+- Checked with what the BIOS, the diagnostics disk and Lumena draw, compared
+  with the guide and with MAME.
+- Done when: the BIOS's text (drawn by the GCP) is right in every mode.
+
+### 7. Floppy disks and DOS
+
+- `imdtoimg.py`: ImageDisk to plain 360K images, checking the sector layout.
+- The 8272 at command level (specify, recalibrate, seek, sense, read and write
+  data, read ID, format), FDC control at 8050, the DMA count, the interrupt (INT0
+  and the supervisory 8042's T1), with the 80186's DMA channel 0 moving the data.
+- Two drives; images on the SD card (board) or in a directory (PC); the
+  c65-emulator's disk menu to change them.
+- Done when: MS-DOS 2.11 boots from `05DOS` / `MS211`, DIR works, and a file can
+  be written and read back.
+
+### 8. The IBM trap
+
+- Ports 0000-7FFF caught, the buffer, INT0 and DMA channel 1, as the BIOS
+  expects. The layout of the buffer comes from the BIOS's handler.
+- Done when: an IBM PC program that writes to the CGA ports (PC Paintbrush, 4-Point
+  Graphics) runs.
+
+### 9. Sound
+
+- First, work out the interface: disassemble and comment the sound 8042's ROM
+  and the BIOS's INT EEH sound commands (24H-27H), and write down in
+  `hardware.md` how each byte to 82A0-82A3 is taken (mode, register number and
+  value, see-through data, status), and anything the guide leaves out (how the
+  six max voice voices are mixed, what happens when features clash).
+- The custom sound processor as a synthesiser, from the guide: the four modes;
+  the 26 registers; 16 bit frequency counts (pitch = count / 6.5536 Hz in modes 1
+  and 3, / 8.0282 in mode 2, falling above 7FFFH); linear volume; attack and
+  decay every 3.2ms; AM and FM at value / 0.8192 Hz; signed frequency ramping
+  every 3.2ms; the sine table and its address mask; the noise register (about
+  10kHz) masked and XORed into the frequency; see-through mode writing the DAC
+  at half volume.
+- Samples made at the c65-emulator's output rate, through its sound module.
+  Register changes are timestamped within the frame so that see-through
+  sampling (writes every 22-50 microseconds) plays correctly.
+- The stereo module (ID 13) as a second synthesiser, left and right.
+- Checked by ear against MAME, which runs the real sound ROM.
+- Done when: the BIOS's beep, GW-BASIC's SOUND and PLAY, and the demonstration
+  disk sound right.
+
+### 10. Mouse, joystick and gamepads
+
+- The USB mouse into the keyboard 8749's movement counters and buttons; a USB
+  gamepad (or the numeric keypad) as the joystick.
+- Done when: Lumena and Designer can be drawn in with the mouse.
+
+### 11. The board
+
+- Run it on the ESP32-P4-PC: speed, frame pacing, sound, USB, SD card.
+- Measure, and tune the 80186 core (decode tables, keeping hot state in
+  registers, IRAM placement) until it keeps up.
+- Done when: DOS and Lumena run at full speed on the board.
+
+### 12. Cross development and documents
+
+- `control.py` (from the c65-emulator): files, disks, typing, reading memory,
+  loading and running a program.
+- README, install, getting started and limits documents, as the c65-emulator
+  has.
+
+### 13. Replacing the supervisory and keyboard processors (later)
+
+Done only after DOS and the applications run (stage 11), when the real ROMs
+have shown what they do. The two go together: with both replaced, the serial
+line between them is no longer needed, and the only interface left is the
+80186's, at 8280-8283.
+
+- **Log first.** With the real ROMs running, log every byte and status read at
+  8280-8283, INT3, the LEDs, P2 bit 6 (module IDs) and the FDC's T1, with the
+  frame and cycle, while booting, typing (every key, repeat, the function keys,
+  SYS CONFIG), moving the mouse, using the joystick, reading the clock and
+  using the floppy. Where it helps, watch the same ports in MAME's debugger.
+- **Read the ROMs.** Disassemble and comment the supervisory 8042's ROM and the
+  BIOS's side (keyboard, clock, configuration, LEDs, power), and write the
+  protocol into `hardware.md`: each command, its reply, the status bits, and
+  when INT3 is raised.
+- **Write the replacement**: commands from the 80186 answered as the 8042 does;
+  keys from the host keyboard as the codes the 80186 expects (Appendix C); the
+  mouse and joystick from USB directly; the clock from the host; the LEDs,
+  module ID mode and INT3; the FDC interrupt path; power control.
+- **Keep both.** A build option chooses the real ROMs or the replacement, so they
+  can be compared on the same input; the logs from the first must match the
+  second.
+- Gains: no keyboard ROM needed, less processor time on the board, and simpler
+  input handling. If the comparison shows differences that cannot be explained,
+  the real ROMs stay the default.
+- Done when: the logs match for all of the above, and DOS, SYS CONFIG and
+  Lumena behave the same with either.
+
+### 14. Extras (optional)
+
+- RS-232 module (an 8250) on the UEXT connector / a TCP port.
+- NVRAM cartridges (8K, saved to a file).
+- Parallel printer module to a file.
+- The real time clock set from the host's clock.
+- Flat out mode.
+
+## Risks
+
+- **The 80186 core's speed on the board.** It is the most work per emulated
+  instruction of anything so far. Measure at stage 1, not stage 11.
+- **Undocumented custom chips.** The display processor and GCP are known only
+  from the guide's BIOS level description and MAME's partial work. The BIOS
+  disassembly is the real specification; collision, clipping and right to left
+  may stay uncertain.
+- **Display timing.** MAME does not have it; software that changes the palette or
+  mode on a display interrupt needs it right.
+- **The sound processor's details.** Emulating its function means the guide
+  and the ROM disassembly must between them be complete. Small differences
+  (envelope rounding, mixing levels) can only be found by listening, against
+  MAME.
+- **Two microcontrollers.** Running their ROMs avoids guessing their protocols,
+  but any mistake in the MCS-48 core shows as a hang far from its cause. The
+  disassembler and a trace of each are needed from the start.
+- **The IBM trap.** Only matters for IBM software, but its buffer layout is not
+  documented.
+- **The floppy images.** IMD files may have odd sectors or copy protection;
+  convert and check them all early.
+
+## Decisions
+
+- **Repository**: `/aux/claude/mindset`, pushed to
+  https://codeberg.org/paulscottrobson/mindset. `downloads/` (manuals, original
+  ROM dumps, disk images, MAME's driver) is not committed; the ROMs the emulator
+  uses are, in `documents/roms`.
+- **Licence**: MIT. The modules taken from the c65-emulator (your own code, with
+  no xemu in them) are released under MIT here. Nothing from xemu or MAME is
+  used.
+- **The machine**: the system unit with the expansion unit: 256K of RAM, two
+  floppy drives and the stereo sound module, chosen from the command line as the
+  c65-emulator's options are.
+- **Disk images**: the IMD files are converted once by `imdtoimg.py`; the
+  emulator reads plain 360K images only.
+- **The IBM trap**: kept, as stage 8, after DOS.
+- **No demos and no test programs** to begin with (see Rules).
+- **Sound by function**: the sound 8042 is a synthesiser, not a running ROM.
+- **The supervisory and keyboard processors**: their real ROMs run; replacing
+  them together is stage 13, later.
+
+## Useful references
+
+- `downloads/docs/Mindset_Software_Developers_Guide` (.pdf and .txt): BIOS
+  calls, modes, GCP, sound, keyboard scan codes, memory map, interrupt use.
+- `downloads/docs/Mindset_Service_Manual_Apr84`: the system, the parts, the
+  diagnostics.
+- `downloads/docs/ISV_Toolkit_Guide_Oct84`: programming notes for developers.
+- `documents/roms`: the ROMs the emulator uses (the originals are in
+  `downloads/firmware`).
+- `downloads/disks`: the floppy images (IMD).
+- `downloads/mame/mindset.cpp`: MAME's driver, reference only.
+- bitsavers `pdf/mindset/schematic_set` (TIFFs) and `Mindset_Schematics`: to be
+  downloaded when the display, GCP or trap details are needed.
+- https://www.reddit.com/r/MindsetComputer/ and
+  https://en.wikipedia.org/wiki/Mindset_(computer).
+
+## First steps
+
+1. Disassemble the BIOS (with the new disassembler, stage 1) and comment its
+   start up, its 8042 protocol, its GCP calls and its trap handler. Fill in
+   `hardware.md`'s unknowns from it.
+2. Set up the skeleton (stage 0) from the c65-emulator.
+3. Write the 80186 core, run the BIOS's opening code on it, and measure it on
+   the board.

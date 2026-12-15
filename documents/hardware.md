@@ -1,0 +1,329 @@
+# Mindset Hardware
+
+What the emulator has to reproduce. The sources are, in order of trust:
+
+1. The Mindset Service Manual (Apr 84) and Software Developer's Guide, in
+   `downloads/docs` (each with a `.txt` made by pdftotext).
+2. The schematics on bitsavers (`pdf/mindset/schematic_set`, not yet downloaded).
+3. MAME's driver (`downloads/mame/mindset.cpp`, by Olivier Galibert, BSD-3). It
+   is a **reference only**: no code is copied from it. It is incomplete in
+   places, and says so (see "Unknowns" at the end).
+
+Where a fact comes only from MAME it is marked *(MAME)*.
+
+## The Machine
+
+| | |
+| --- | --- |
+| Made | 1984, Mindset Corporation (ex-Atari engineers). |
+| CPU | Intel 80186 at 6MHz (12MHz crystal, divided by 2 inside the chip). |
+| Supervisory processor | Intel 8042 (ROM 253002-001, U17, 2K) at 7.16MHz (14.318MHz / 2) *(MAME)*. Keyboard, real time clock, LEDs, beeper, the SYS CONFIG screen, power control. |
+| Sound processor | A second 8042 (ROM 253006-001, U16, 2K) at 6MHz, driving an 8 bit DAC. The manuals call it the "custom sound processor" (CSP). The emulator copies what it does, not the 8042 itself (see Sound). |
+| Keyboard processor | Intel 8749 (ROM kbd_v3.0, 2K) at 6MHz, in the keyboard. Scans the keys, the mouse and the joystick, and sends to the supervisory 8042 on one line. |
+| Display processor | Custom VLSI: reads video RAM, palette, modes, display interrupts. |
+| Graphics coprocessor (GCP) | Custom VLSI blitter working on video RAM. |
+| ROM | 32K BIOS ("ROM operating system"), version 1.7: two 16K EPROMs, U60 (even bytes) and U59 (odd bytes), at F8000-FFFFF. |
+| RAM | 32K on the system unit, 96K more in the expansion unit, plus an optional 128K: 256K at most. |
+| Video RAM | 32K at B8000-BFFFF, on its own graphics bus. |
+| Display | NTSC, 60Hz, interlaced for the 400 line modes. RGB, composite and RF. |
+| Floppy | In the expansion unit: Intel 8272 (uPD765), one or two 5.25" 360K drives (40 tracks, 2 sides, 9 sectors of 512 bytes: the IBM PC format). |
+| Cartridges | Two slots: ROM, 8K NVRAM, or both. |
+| Modules | Three I/O module bays on the system unit and three on the expansion unit: stereo sound, RS-232, parallel printer, modems. |
+| Software | MS-DOS 2.11 (Mindset's own), GW-BASIC, Lumena, Designer, CAD Draft, games. Not IBM BIOS compatible at the hardware level: it traps IBM I/O ports and emulates them in software. |
+
+### ROMs
+
+The emulator's ROMs are in `documents/roms`:
+
+| File | Size | CRC32 | What | Made from |
+| --- | --- | --- | --- | --- |
+| bios-1.7.rom | 32K | 3d8445ce | 80186 BIOS 1.7, at F8000-FFFFF | U60 (00474dc1, even bytes) and U59 (1434af10, odd bytes), combined |
+| supervisor-8042.rom | 2K | 69da82c9 | supervisory 8042 | U17, 253002-001 |
+| sound-8042.rom | 2K | 7bea5edd | sound 8042 (and the stereo module's); disassembled only | U16, 253006-001 |
+| keyboard-8749-3.0.rom | 2K | 1c6aa433 | keyboard 8749, version 3.0 | kbd_v3.0 (not on bitsavers; from the local MAME ROM set) |
+
+The originals, under their chip names, are in `downloads/firmware`. All the
+CRCs match MAME's.
+
+`bios-1.7.rom` is U60 and U59 interleaved (U60's byte n at 2n, U59's at 2n+1):
+the 32K the 80186 sees at F8000-FFFFF. It checks out: its strings read
+correctly, and the reset code at FFFF0 (offset 7FF0) is
+`MOV DX,FFA0h / MOV AX,E03Ch / OUT DX,AX / JMP F800:0000`, which sets the
+80186's upper memory chip select (UMCS) for a 32K ROM and jumps to its start.
+
+## Memory Map (20 bit)
+
+From the Developer's Guide, Appendix D.
+
+| Address | Size | What |
+| --- | --- | --- |
+| 00000-07FFF | 32K | System unit RAM |
+| 08000-3FFFF | 224K | Expansion RAM (96K standard, +128K option) |
+| 40000-7FFFF | | Reserved (open bus) |
+| 80000-9FFFF | 128K | Cartridge slot 1 |
+| A0000-B7FFF | | Reserved |
+| B8000-BFCFF | 32000 bytes | Video RAM: the frame buffers |
+| BFD00-BFFFF | 768 bytes | Video RAM, reserved: the GCP's command area is here (BFD74-BFD7B) |
+| C0000-DFFFF | 128K | Cartridge slot 2 |
+| E0000-F7FFF | | Reserved |
+| F8000-FFFFF | 32K | BIOS ROM |
+
+- Video RAM is read by the display and GCP as **big endian** 16 bit words: the
+  byte the 80186 writes at an even address is the high byte of the word the
+  display sees *(MAME)*.
+- MAME gives the machine 256K of RAM at 00000-3FFFF.
+
+## I/O Map
+
+The 80186 has a 64K I/O space. Most devices are on 16 bit words, using the low
+byte only (the 8042s and modules sit on even addresses) *(MAME)*.
+
+| Port | What |
+| --- | --- |
+| 0000-7FFF | **IBM trap.** Any read or write here is caught: its address (and the data, for a write) goes into a small buffer, INT0 is raised and DMA channel 1 is requested. The BIOS reads the buffer and emulates the IBM device (CGA registers, the 8253, the 8259 and so on) in software *(MAME)*. |
+| 8040 | Trap buffer, read by DMA channel 1 *(MAME)* |
+| 8048 | Read: clear the trap interrupt *(MAME)* |
+| 8050 | FDC control: bit 0 drive select, bit 1 motor on (low active), bit 2 FDC reset *(MAME)* |
+| 8054 | FDC DMA data (read and write), for 80186 DMA channel 0. A count runs down and gives the 8272 its terminal count *(MAME)* |
+| 8058 | FDC DMA count (16 bit) *(MAME)* |
+| 805C | Read: clear the FDC interrupt *(MAME)* |
+| 8060 | 8272 main status register |
+| 8062 | 8272 data register |
+| 8080-81FF | Six module bays, 64 bytes each, at 8080, 80C0, 8100, 8140, 8180, 81C0. While the supervisory 8042's P2 bit 6 is low, each bay returns its module's **ID byte** instead: 13 stereo sound, 3F/5F serial, 70 parallel printer, 73 RS-232 (bit 7 is its interrupt) *(MAME)* |
+| 8280-8283 | Supervisory 8042 (UPI-41 data and status/command) |
+| 82A0-82A3 | Sound 8042 |
+| 8300 | GCP: start (any write) |
+| 8320 | Display: data register (which one is chosen by 8322) |
+| 8322 | Display: control register |
+| FF00-FFFF | 80186 peripheral control block (relocatable; this is where it starts) |
+
+## Interrupts
+
+The 80186's own interrupt controller, in master mode *(MAME)*:
+
+| Input | Source |
+| --- | --- |
+| INT0 | FDC interrupt or IBM trap |
+| INT1 | Vertical blank |
+| INT2 | Display interrupt: at a programmable screen position (MAME fixes it at line 398) |
+| INT3 | Supervisory 8042 (its P2 bit 7, low active) |
+| DRQ0 | FDC DMA |
+| DRQ1 | IBM trap buffer |
+
+The BIOS uses software interrupts 10H-1FH for the IBM-compatible functions and
+EEH and EFH for the Mindset's own (display, GCP, sound, clock, cartridges,
+serial). Appendix E of the Developer's Guide lists the stack use of each.
+
+## The 80186
+
+Beyond the 8086 instruction set, the 80186 has:
+
+- New instructions: PUSH immediate, PUSHA, POPA, IMUL with an immediate, shifts
+  and rotates by an immediate count, INS, OUTS, ENTER, LEAVE, BOUND.
+- Differences: shift counts are masked to 5 bits; an unknown opcode traps
+  (interrupt 6); PUSH SP pushes the old value (as on the 8086); divide error
+  pushes the address of the failing instruction.
+- On chip: an interrupt controller, three 16 bit timers (timer 2 can prescale
+  the others), two DMA channels, chip select logic, and the relocatable
+  peripheral control block (relocation register at offset FEH).
+
+## The Display Processor
+
+Programmed through two ports: the control register (8322) and a data register
+(8320) that reaches one of several internal registers *(MAME)*.
+
+### Control register (8322) *(MAME)*
+
+| Bits | What |
+| --- | --- |
+| 15 | Unknown |
+| 14 | Frame buffer shown: 0 the first, 1 the second (16000 bytes on) |
+| 13 | IBM (CGA) layout: lines in two interleaved banks of 8K (4096 words) |
+| 11 | Interleave: 400 line (interlaced) modes |
+| 10-9 | Bits per pixel: 0 = 4, 1 = 2, 2 = 1 |
+| 8 | Large pixels: 320 across rather than 640 |
+| 6-4 | Which register a read of 8320 returns |
+| 3-0 | Which register a write to 8320 goes to |
+
+### Data registers (8320) *(MAME)*
+
+| Register | Write | Read |
+| --- | --- | --- |
+| 0 | Screen position: bits 8-11 horizontal, 12-15 vertical (0-15 each) | |
+| 1 | Border colour index; also the palette index for register 4 | Video RAM at the interrupt position |
+| 2 | Display interrupt position (x, y) | |
+| 4 | Palette entry, then the index moves on: 9 bits, 3 each of red, green, blue (byte swapped), bit 9 genlock (transparent to external video) | |
+| 5 | Genlock control | Bit 7 must be set before the palette is loaded: probably the field or vertical blank indicator |
+
+### Modes
+
+From the Developer's Guide (Table 4-1, INT EFH AH=00H), with the IBM modes from INT 10H:
+
+| Mode | Resolution | Colours | Buffers |
+| --- | --- | --- | --- |
+| 0 | 320 x 200 x 1 bit | 2 | 1 or 2 |
+| 1 | 320 x 200 x 2 bits | 4 | 1 or 2 |
+| 2 | 320 x 200 x 4 bits | 16 | 1 |
+| 3 | 640 x 200 x 1 bit | 2 | 1 or 2 |
+| 4 | 640 x 200 x 2 bits | 4 | 1 |
+| 5 | 320 x 400 x 2 bits, interlaced | 4 | 1 |
+| 6 | 640 x 400 x 1 bit, interlaced | 2 | 1 |
+| IBM | 320 x 200 x 2 and 640 x 200 x 1, CGA layout; text is drawn by the BIOS | 4 / 2 | |
+
+- 16 palette entries from 512 colours (3 bits each of red, green and blue).
+- 2 bit pixels use palette entries 0, 1, 4, 5; 1 bit pixels 0 and 1 (0 and 4 in
+  the IBM modes) *(MAME)*.
+- Pixels are packed from the top bit of each big endian word.
+- A double buffered mode holds two 16000 byte frames; bit 14 picks the one shown.
+- The visible picture sits inside a border whose position (register 0) moves it
+  across a 751 x 480 raster *(MAME)*.
+
+## The Graphics Coprocessor (GCP)
+
+A blitter. The 80186 puts a parameter block in memory, writes its address at
+BFD78 (offset) and BFD7A (segment) and a global mode at BFD76, then writes any
+value to port 8300. When done, the GCP sets bits 8-10 of the status word at
+BFD74 *(MAME)*. All words are big endian.
+
+The parameter block (14 words) *(MAME)*:
+
+| Offset | What |
+| --- | --- |
+| 0 | Mode (below) |
+| 2, 4 | Source address, source bit (0-15, from the top) |
+| 6, 8 | Destination address, destination bit |
+| 10, 12 | Width (in bits), height (in lines) |
+| 14, 16 | Source and destination steps from one line to the next (bytes) |
+| 18 | Source AND mask |
+| 20, 22 | Source and destination segments |
+| 24 | Destination write mask |
+| 26 | Collision mask and compare value |
+
+Mode bits: `-f-w wnpi ktxm mm--` *(MAME)*
+
+| Bit | What |
+| --- | --- |
+| 14 | Fast: plain word copy |
+| 12-11 | Pixel width: 1, 2, 4 or 8 bits |
+| 10 | Invert collision flag |
+| 9 | Pattern fill (one source word repeated) |
+| 8 | Advance the source (0: one source word for everything) |
+| 7 | Detect collisions |
+| 6 | Transparent: pixels of value 0 are not written |
+| 5 | Right to left |
+| 4-2 | Logic: 0 src, 1 src AND dst, 2 src OR dst, 3 src XOR dst, 4-7 the same with NOT src |
+
+The Developer's Guide, section 4, describes the BIOS's GCP commands (clipping,
+collision, custom characters, transfers), which tell us more about what the
+hardware has to do.
+
+## Sound
+
+The custom sound processor (CSP) is an 8042 running ROM 253006-001. The
+emulator does not run that ROM: it does what the Developer's Guide (section 5,
+appendices F and G) says the CSP does.
+
+### The hardware
+
+- The 8042 writes the waveform to its P1 (an 8 bit DAC, 80H silent) and the
+  volume to its P2 (00H mute, FFH full). The output is
+  `(P1 - 80H) * P2 / 255` *(MAME)*.
+- The 80186 talks to it as a UPI-41 peripheral at 82A0-82A3 (data and
+  status/command, on even addresses). The guide says the CSP's input register is
+  at the CSP's address + 2, for writing see-through data directly.
+- The stereo module (ID 13) is a second identical 8042 and DAC, in a module bay
+  (its UPI-41 at the bay's address).
+- The BIOS's commands are INT EEH: AH=24H set sound mode, 25H set sound
+  registers, 26H sound data (see-through), 27H stereo module check. AL chooses
+  the on-board CSP, the stereo one, or both (Table 5-4).
+
+### Modes (Table 5-1)
+
+| Mode | Name | Voices |
+| --- | --- | --- |
+| 1 | Music | 4 sine voices, each with volume, attack/decay and AM; voices 1 and 2 also FM and frequency ramping |
+| 2 | Sound effects / music | 3 voices as mode 1, with a sine table address mask and noise for voices 1 and 2 |
+| 3 | Max voice | 6 voices, a ramp wave, one volume for all, no modulation |
+| 4 | See-through | The 80186 writes the DAC directly; volume set to half |
+
+### What the CSP does
+
+- **26 registers**, 8 bits each; what each one means depends on the mode. Table
+  5-5 of the guide lists them.
+- **Frequency**: two registers a voice make a 16 bit count. Pitch is
+  proportional to it up to 7FFFH, then falls. Pitch (Hz) = count / 6.5536 in
+  modes 1 and 3, count / 8.0282 in mode 2 (Table 5-2). Appendix F has the
+  table of notes.
+- **Volume**: linear, 00H silent to FFH loudest; one register a voice (one for
+  all in mode 3).
+- **Waveform**: a 256 byte sine table (Appendix G), peaks at 40H and C0H,
+  stepped through continually. In mode 2 the table address is ANDed with a mask
+  first (FFH: a sine; 3FH: roughly a ramp at four times the pitch).
+- **Noise** (mode 2, voices 1 and 2): an 8 bit random register changing at about
+  10kHz, ANDed with the voice's noise mask and XORed into the high byte of its
+  frequency count.
+- **Modulation control register 1**: bits 0, 2, 4, 6 enable attack/decay for
+  voices 1-4 (odd bits must be 0). Cleared as each note is played.
+- **Modulation control register 2**: bits 0-3 AM for voices 1-4, bits 4-5 FM for
+  voices 1-2, bits 6-7 frequency ramping for voices 1-2.
+- **Attack/decay**: every 3.2ms the attack value is added to the volume until
+  the next add would overflow; then the decay value is subtracted every 3.2ms
+  until the next would go below 0; then it stays. Shares its register with AM.
+- **AM**: the volume follows a second sine wave at value / 0.8192 Hz (falling
+  above 7FH), from half volume at its positive peak to zero at its negative peak.
+  The volume register then has no effect.
+- **FM** (voices 1-2): a second sine wave, at value / 0.8192 Hz, sets the low
+  byte of the frequency count (0-FFH). Shares its register with ramping.
+- **Frequency ramping** (voices 1-2): a signed 16 bit count added to the
+  frequency count every 3.2ms, sweeping up then down.
+- **See-through**: SOUND DATA takes about 22 microseconds a byte; faster
+  programs write the input register directly.
+
+### Not yet known
+
+- The bytes sent to 82A0-82A3: how a mode, a register number and value, and
+  see-through data are told apart, and what the status register shows. To be
+  read from the BIOS's INT EEH handler and the sound ROM.
+- How the voices are mixed (especially the six in mode 3), and the CSP's
+  internal sample rate.
+
+## The Supervisory 8042 and the Keyboard
+
+- The 80186 sees it as a UPI-41 peripheral at 8280.
+- Its P2: bit 0 yellow LED, bit 1 green LED, bit 2 red LED (all low on), bit 6
+  module ID mode (low: the bays show their IDs), bit 7 INT3 to the 80186 (low
+  active) *(MAME)*.
+- T0 is the serial line from the keyboard (the 8749's P2 bit 6); T1 is the FDC
+  interrupt, inverted *(MAME)*.
+- It keeps the real time clock and runs the SYS CONFIG screen.
+- The keyboard 8749 drives a matrix of 11 rows (P1 bits 0-7, P2 bits 0-2,
+  low active) and reads 9 columns (its data bus and T1). P2 bit 7 low reads the
+  mouse instead: bit 4 picks the axis, bit 3 the low or high nibble of a
+  movement counter. P2 bit 5 low reads the joystick *(MAME)*.
+- 84 keys, 10 function keys, a SYS CONFIG key, and an on/off rocker that resets
+  the keyboard's processor.
+
+## Disks
+
+- The software on bitsavers is in ImageDisk (`.IMD`) files
+  (`downloads/disks`): boot, utilities, DOS 2.11, BASIC, Lumena, CAD Draft,
+  Designer, 4-Point Graphics, PC Paintbrush, an animation and a diagnostics disk.
+- They are 360K IBM PC format and will be converted to plain 368640 byte sector
+  images.
+- MAME's software list is `/usr/share/games/mame/hash/mindset_flop.xml`.
+
+## Unknowns
+
+These are not settled by the documents read so far. The schematics, the BIOS
+disassembly and the Developer's Guide should answer most of them.
+
+- **Display timing**: the exact raster, where vertical blank starts, and how the
+  display interrupt position maps to a line. MAME guesses.
+- **GCP**: right to left transfers, collision detection, its interrupt, and how
+  long a transfer takes. MAME leaves them out.
+- **The IBM trap**: the layout of the buffer read through DMA channel 1.
+- **8042 interfaces**: what the supervisory 8042's P1 does (MAME ignores it).
+- **Cartridges**: no ROM cartridge has been dumped. NVRAM cartridges can be
+  emulated as 8K of saved RAM.
+- **Power control** through the supervisory 8042.
+- **The sound processor's interface** (see Sound, Not yet known).
