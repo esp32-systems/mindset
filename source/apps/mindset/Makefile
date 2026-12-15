@@ -15,7 +15,7 @@
 include ../../environment/system.make
 APPNAME = mindset
 #
-#       The 80186 debugger (F6 ; -debug on the PC starts in it) : see
+#       The 80186 debugger (F10 ; -debug on the PC starts in it) : see
 #       library/cpu80186/debugger/cpu_debugger.h.
 #
 CPU_DEBUGGER = 1

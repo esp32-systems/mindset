@@ -13,7 +13,7 @@
 //      MCHRunFrame() sixty times a second. Everything runs a scanline at a time : the 80186,
 //      the supervisory 8042 and the keyboard's 8749, each at its own clock (see machine.c).
 //
-//      With CPU_DEBUGGER, MCHRunFrame() goes through the 80186 debugger (F6 stops it).
+//      With CPU_DEBUGGER, MCHRunFrame() goes through the 80186 debugger (F10 stops it).
 //
 // *******************************************************************************************
 // *******************************************************************************************

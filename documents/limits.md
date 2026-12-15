@@ -1,0 +1,50 @@
+# Limits of the emulation
+
+What the emulator doesn't do, or does differently from a real Mindset. There was none here to compare it with : it is made from Mindset's manuals, the ROMs, and what others have found out. [hardware.md](hardware.md) lists what isn't known, and [mame-differences.md](mame-differences.md) where MAME has it differently.
+
+## The machine
+
+- **256K of RAM**, two floppy drives and the stereo sound module : no other size, and none of the other modules (serial, parallel, modem).
+- **No cartridges yet, and no hard drive** (stages 14 and 15 of [plan.md](plan.md)).
+- **The IBM trap** is there (a program using an IBM PC's ports has them caught, and the Mindset's BIOS does what it can with them), so IBM programs run as far as they did on a Mindset, which is not all of them.
+- **Speed** : on the board, DOS takes about 65% of one of the two cores, Lumena 77%, and Vyper's busiest scenes 89%, the display being drawn by the other core. Something heavier than Vyper could run slow.
+
+## The 80186
+
+- Whole instructions, with the times in Intel's data sheet. Waiting for memory is not counted.
+- The interrupt controller's slave and cascade modes, the timers' external inputs, and moving the peripherals into memory are not done. Nothing tried uses them.
+
+## The display
+
+- **A line at a time** : a change part way along a line shows from the next one.
+- **The border is black**, not the colour the Mindset sets, and the screen's position (SYS CONFIG) is kept but doesn't move the picture.
+- **The raster's exact timing** isn't known : where the vertical blank starts is a guess.
+- **A monitor or a television** : the colours are right for either, but a television's blurring isn't done.
+- **On the board**, when the whole picture changes at once, part of it can show a frame (1/60s) late.
+
+## The graphics coprocessor
+
+- A transfer takes 10 cycles of the 80186 a word. That was fitted to a video of a real Mindset, so it is about right, not exact.
+- Collision detection, and transfers from right to left, follow what the BIOS does with them. One mode the BIOS sets (0501) does nothing here, as what it is for isn't known.
+
+## Sound
+
+- The sound processor isn't run : the emulator does what its ROM does, so a program that gives it code of its own would not work.
+- Which of the stereo module's two sides is left is a guess.
+
+## Disks
+
+- `.imd` files, and plain images of 160K, 180K, 320K and 360K.
+- The controller works by the command, not the exact time a disk takes to turn. Copy protection that reads unusual sectors works if they are in the image (Vyper's are) ; what depends on timing won't.
+- Four of the programs in `software` check for a track their images don't have, and are patched (`software/README.md`).
+- `control.py` and `dosdisk.py` can use directories on a disk, but not make them.
+
+## The clock
+
+- DOS 2 takes years from 1980 to 2027. After that it will say 1980.
+- The board has no clock of its own : with no network, the Mindset starts with its time not set.
+- A time set in DOS lasts until the next reset.
+
+## Not tried
+
+A real gamepad, SHIFT held at the start on the board, and the board's clock with the cable plugged in late.

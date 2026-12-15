@@ -17,7 +17,8 @@
 #
 #       Files on the storage (the SD card ; the -storage directory in the runtime) can be
 #       listed, copied, renamed and deleted. Disk images can be put in a drive and taken
-#       out. Text can be typed, the display saved, and the 80186's registers and memory
+#       out, and files copied on and off them (dosdisk.py). A program can be put on a disk
+#       and run. Text can be typed, the display saved, and the 80186's registers and memory
 #       read and changed.
 #
 #       Run with no arguments, or -h, for the commands. Needs pyserial for the board.
@@ -26,11 +27,13 @@
 # *******************************************************************************************
 
 import argparse,os,socket,sys,time
+import dosdisk
 
 DEFAULT_PORT = "COM3" if os.name == "nt" else "/dev/ttyACM0"
 RUNTIME_PORT = "tcp:localhost:6565"
 CHUNK = 4096                                                                    # Bytes a command carries
 DRIVES = 2
+RUN_DISK = "run.imd"                                                            # The disk "run" makes, for drive 1 (B:)
 
 class ControlError(Exception):
     pass
@@ -245,6 +248,30 @@ class Controller:
             if self.Same(self.Disk(drive),image):
                 self.link.Command("MOUNT",drive,Name(image))
 
+    def Image(self,name):                                                       # 0 or 1 : the disk in that drive
+        if name not in ("0","1"):
+            return name
+        image = self.Disk(int(name))
+        if image is None:
+            raise ControlError("No disk in drive {0}".format(name))
+        return image
+
+    def LoadDisk(self,image):                                                   # A DOS disk image, from the storage
+        for drive in range(DRIVES):                                             # (In a drive : put in again, which first
+            if self.Same(self.Disk(drive),image):                               # writes back what DOS has changed.)
+                self.link.Command("MOUNT",drive,Name(image))
+        return dosdisk.DosDisk(self.storage.ReadAll(image))
+
+    def SaveDisk(self,image,disk):                                              # and back
+        drives = [d for d in range(DRIVES) if self.Same(self.Disk(d),image)]
+        for drive in drives:                                                    # (Taken out meanwhile.)
+            self.link.Command("UNMOUNT",drive)
+        self.storage.MakePath(image)
+        data = disk.Bytes()
+        self.storage.WriteAll(image,data,Progress(image,len(data)))
+        for drive in drives:
+            self.link.Command("MOUNT",drive,Name(image))
+
     def Type(self,text,timeout = 60):
         data = text.encode("latin-1")
         for start in range(0,len(data),200):
@@ -284,6 +311,16 @@ def Main():
   umount [drive]                take the disk out (written back first if it has changed)
   disks                         show what is in each drive
 
+  new <image>                   make a new, empty DOS disk (360K)
+  dir <disk> [dir]              list the files on a DOS disk : <disk> is an image on the
+                                storage, or 0 or 1 for the one in that drive
+  dget <disk> <file> [local]    copy a file off a DOS disk
+  dput <disk> <local> [file]    copy a file on to a DOS disk (replacing any)
+  drm <disk> <file>             delete a file from a DOS disk
+  run <program> [files ...]     run a .COM, .EXE or .BAT from this computer : DOS must be
+                                waiting at its prompt. It goes on a new disk (run.imd), with
+                                any other files it needs, in drive 1, and B:<program> is typed
+
   type <text>                   type text : \\n is RETURN, \\c ALT-SYS CONFIG, \\r ALT-RESET,
                                 \\p a second's pause
   shot [local]                  the display, as a PPM file (default shot.ppm)
@@ -313,7 +350,7 @@ numbers are hex ($ or 0x may go before them, # for decimal).""")
             Run(Controller(link),args.command)
         finally:
             link.Close()
-    except ControlError as e:
+    except (ControlError,dosdisk.DiskError,OSError) as e:
         print(e,file = sys.stderr)
         return 1
     return 0
@@ -367,6 +404,46 @@ def Run(c,words):
     elif command == "disks":
         for drive in range(DRIVES):
             print("Drive {0} : {1}".format(drive,c.Disk(drive) or "(empty)"))
+    elif command == "new":
+        Need(words,1,1,"new <image>")
+        if storage.Exists(words[0]):
+            raise ControlError("{0} is there already".format(words[0]))
+        c.SaveDisk(words[0],dosdisk.DosDisk.New(words[0].lower().endswith(".img")))
+    elif command == "dir":
+        Need(words,1,2,"dir <disk> [dir]")
+        dosdisk.Show(c.LoadDisk(c.Image(words[0])),words[1] if len(words) > 1 else "")
+    elif command == "dget":
+        Need(words,2,3,"dget <disk> <file> [local]")
+        local = words[2] if len(words) > 2 else os.path.basename(words[1].replace("\\","/"))
+        data = c.LoadDisk(c.Image(words[0])).Get(words[1])
+        open(local,"wb").write(data)
+        print("{0} : {1} bytes".format(local,len(data)))
+    elif command == "dput":
+        Need(words,2,3,"dput <disk> <local> [file]")
+        data = open(words[1],"rb").read()
+        image = c.Image(words[0])
+        disk = c.LoadDisk(image)
+        disk.Put(words[2] if len(words) > 2 else os.path.basename(words[1]),data)
+        c.SaveDisk(image,disk)
+    elif command == "drm":
+        Need(words,2,2,"drm <disk> <file>")
+        image = c.Image(words[0])
+        disk = c.LoadDisk(image)
+        disk.Delete(words[1])
+        c.SaveDisk(image,disk)
+    elif command == "run":
+        Need(words,1,999,"run <program> [files ...]")
+        name,extension = os.path.splitext(os.path.basename(words[0]))
+        if extension.lower() not in (".com",".exe",".bat"):
+            raise ControlError("DOS runs .COM, .EXE and .BAT files")
+        disk = dosdisk.DosDisk.New()
+        for file in words:
+            disk.Put(os.path.basename(file),open(file,"rb").read())
+        c.link.Command("UNMOUNT",1)                                             # (What was in it is written back.)
+        image = RUN_DISK if c.link.serial is None else "mindset/" + RUN_DISK    # (With the board's other disks.)
+        c.SaveDisk(image,disk)
+        c.link.Command("MOUNT",1,Name(image))
+        c.Type("b:{0}\\n".format(name.lower()))
     elif command == "type":
         Need(words,1,999,"type <text>")
         c.Type(" ".join(words))

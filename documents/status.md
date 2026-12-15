@@ -4,7 +4,7 @@ Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 
-Last updated: 15th December 2026, after stage 12.
+Last updated: 15th December 2026, after stage 13.
 
 ## Done
 
@@ -23,6 +23,7 @@ Last updated: 15th December 2026, after stage 12.
 | 10 | The mouse, joysticks and gamepads | `f1e2cba` |
 | 11 | The real time clock : the PC's time, or NTP on the board; the settings in `mindset.cfg` | `0a482b4` |
 | 12 | The board at full speed : the display drawn by the second core | `3fd5b94` |
+| 13 | `dosdisk.py`, and `control.py`'s DOS disks and `run`; the README, install, getting started and limits documents | this one |
 
 ### Stage 1 in detail
 
@@ -215,7 +216,7 @@ Last updated: 15th December 2026, after stage 12.
   the dumps (cylinders 0-39), so they refuse to run from them.
   The images in `software/` have the check patched out (`software/README.md` says where) ; the dumps as they were are in
   `software/old/`.
-- Left : the time a transfer takes (instant now) ; global mode 0501 (unknown).
+- Left : global mode 0501 (unknown).
 
 ### Stage 7 in detail
 
@@ -488,6 +489,20 @@ the two MCS-48s are next (stage 16).
 
 Other loads on the board : DOS 62-75%, Lumena 69-77%, all at full speed. Lumena
 and Vyper were also checked by the user.
+
+## Stage 13 in detail
+
+- `scripts/dosdisk.py` : reads and writes the files on DOS 2 disk images (`.imd` or
+  plain; 160K to 360K), and makes new ones. On its own, or used by `control.py`.
+  All the DOS disks in `software/` read, and are written back byte for byte the
+  same when nothing is changed.
+- `control.py` gained `new`, `dir`, `dget`, `dput`, `drm` and `run`. An image in a
+  drive is put in again first, so that what DOS has written is in the file.
+- `run` makes a new disk each time (`run.imd`; `mindset/run.imd` on the board) and
+  puts it in drive 1. It is small, as an `.imd` holds an empty sector in 2 bytes.
+  Tried with DOS 2.11 and 2.00 on the PC and 2.00 on the board : running a second
+  program of the same name runs the new one, so DOS sees that the disk changed.
+- `README.md`, `install.md`, `gettingstarted.md` and `limits.md` are written.
 
 ## Things to know
 

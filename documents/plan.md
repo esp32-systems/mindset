@@ -289,7 +289,7 @@ Each stage ends with something that can be seen working.
   against the copying, the waiting and the sharing of the PSRAM and the cache.
 - Done when: DOS, Lumena and Vyper run at full speed on the board.
 
-### 13. Cross development and documents
+### 13. Cross development and documents (done)
 
 - `control.py` (from the c65-emulator): files, disks, typing, reading memory,
   loading and running a program.
