@@ -22,7 +22,7 @@ Last updated: 15th December 2026, after stage 12.
 | 9 | Sound : the sound processor by function, and the stereo module; `-wav` | `9b2d7cd` |
 | 10 | The mouse, joysticks and gamepads | `f1e2cba` |
 | 11 | The real time clock : the PC's time, or NTP on the board; the settings in `mindset.cfg` | `0a482b4` |
-| 12 | The board at full speed : the display drawn by the second core | this one |
+| 12 | The board at full speed : the display drawn by the second core | `3fd5b94` |
 
 ### Stage 1 in detail
 
