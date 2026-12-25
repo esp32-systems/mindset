@@ -396,17 +396,6 @@ with a plan of its own if it needs one.
 - Done when: the Desktop starts from floppies, the mouse and keyboard work, and at least
   one application runs, saves and loads.
 
-### 19. Extras (optional)
-
-- RS-232 module (an 8250) on the UEXT connector / a TCP port.
-- Parallel printer module to a file.
-- Flat out mode (perhaps only while a disk is being used : see `status.md`, Disk speed). (done : flat out
-  while a disk is used, on the PC and the board)
-- (Tried, and not wanted : the user's word.) Consider a 640 x 480 display mode on the board (HDMI) in place of 1280 x 720 :
-  the 640 x 400 picture one row a line, with 40 black rows above and below. Less
-  to draw and no uneven 3-row scaling of the 400 line modes; check monitors and
-  TVs take it.
-
 ## Risks
 
 - **The 80186 core's speed on the board.** It is the most work per emulated
