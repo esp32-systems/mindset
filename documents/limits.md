@@ -1,6 +1,6 @@
 # Limits of the emulation
 
-What the emulator doesn't do, or does differently from a real Mindset. There was none here to compare it with : it is made from Mindset's manuals, the ROMs, and what others have found out. [hardware.md](hardware.md) lists what isn't known, and [mame-differences.md](mame-differences.md) where MAME has it differently.
+What the emulator doesn't do, or does differently from a real Mindset. There was none here to compare it with : it is made from Mindset's manuals, the ROMs, and what others have found out. [hardware.md](development/hardware.md) lists what isn't known, and [mame-differences.md](development/mame-differences.md) where MAME has it differently.
 
 ## The machine
 
@@ -39,7 +39,7 @@ What the emulator doesn't do, or does differently from a real Mindset. There was
 
 - `.imd` files, and plain images of 160K, 180K, 320K and 360K.
 - The controller works by the command, not the exact time a disk takes to turn. Copy protection that reads unusual sectors works if they are in the image (Vyper's are) ; what depends on timing won't.
-- Four of the programs in `software` check for a track their images don't have, and are patched (`software/README.md`).
+- Four of the programs check for a track their images don't have, and are patched (`development/software.md`).
 - `control.py` and `dosdisk.py` can use directories on a disk, but not make them.
 
 ## Hard disks

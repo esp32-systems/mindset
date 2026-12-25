@@ -1,126 +1,107 @@
-# Installing
+# Installing the Mindset emulator
 
-How to set up the board, and build the emulator and put it on the board. [gettingstarted.md](gettingstarted.md) is how to use it once it is there.
+The emulator runs on the Olimex ESP32-P4-PC board, or on a Windows PC. Either way you need two things: the emulator itself, and the Mindset's four ROMs. They are not included. `roms.md` says which they are.
 
-These instructions are for Linux, where it is written and used. (The makefiles have what Windows needs, with MSYS2, from the c65-emulator, but this has not been built there.)
+## Installing it on the board
 
-## What you need
+The download for the board contains a file called `mindset-board.bin`. You copy this to the board over USB with a program called esptool. There are three ways to do this. If you aren't sure, use the first.
 
-**Hardware**
+### Using the ready-made esptool
 
-- An **Olimex ESP32-P4-PC**. This was written on a revision D.
-- An **HDMI monitor** that takes 1280 x 720 at 60Hz, and its cable.
-- A **USB keyboard**. A USB mouse, and a gamepad or two, can be added.
-- A **microSD card**, formatted FAT32.
-- A **USB-C data cable**, from the PC to the board. It powers the board, carries the program to it, and is the link `control.py` uses. A charge only cable powers the board, but the PC won't see it.
-- Headphones or a speaker, for the 3.5mm jack, if you want sound.
-- A **network cable**, if you want the clock set from the internet. It works without.
+1. Go to https://github.com/espressif/esptool/releases and download the file for your computer. Its name includes `windows`, `linux` or `macos`.
+2. Unpack it into a folder, and copy `mindset-board.bin` into the folder that contains the esptool program.
+3. Plug a USB cable into your PC and the board's USB-C socket.
+4. Open a terminal in that folder. On Windows, open the folder in Explorer, type `cmd` in the address bar and press Enter.
+5. On Windows, type:
 
-**Software**
+   ```
+   esptool.exe write-flash 0 mindset-board.bin
+   ```
 
-- **PlatformIO** (`pio --version` should work). It fetches the ESP32-P4's tools itself the first time the board version is built : that takes a while, and a few GB of disk.
-- **make**, **git**, **Python 3**, and **pyserial** for `control.py` with the board.
-- For the emulator on the PC : **CMake**, a C compiler (gcc) and **SDL3** (its development files).
-- **picocom**, for `make serial`, which shows the board's log.
+   On Linux or a Mac, type:
 
-On Debian or Ubuntu, most of these are :
+   ```
+   ./esptool write-flash 0 mindset-board.bin
+   ```
+
+It takes about ten seconds. When it has finished, the board restarts and runs the emulator.
+
+### Using Python
+
+1. Open a terminal and install esptool by typing:
+
+   ```
+   pip install esptool
+   ```
+
+   On recent versions of Ubuntu, pip will refuse to do this. Type `sudo apt install pipx`, and then `pipx install esptool`, instead.
+
+2. Plug a USB cable into your PC and the board's USB-C socket.
+3. Go to the folder that contains `mindset-board.bin`, and type:
+
+   ```
+   esptool write-flash 0 mindset-board.bin
+   ```
+
+### Using a web browser
+
+Espressif, who make the board's processor, have a web page called esptool-js that does the same job, so there is nothing to install. It needs Chrome or Edge on a computer. Firefox and Safari don't work.
+
+1. Plug a USB cable into your PC and the board's USB-C socket.
+2. Go to https://espressif.github.io/esptool-js/
+3. In the "Program" section, click "Connect". Choose the board from the list that appears, and click "Connect" again.
+4. Change the flash address to `0x0`. This is important, as the page suggests a different one.
+5. Choose the file `mindset-board.bin`, and click "Program".
+6. When it says that it has finished, unplug the board and plug it in again.
+
+### Adding the ROMs
+
+Put the board's SD card in your PC. Create a folder on it called `roms`, and inside that a folder called `mindset`. Copy the ROM files into the `mindset` folder, then put the card back in the board and restart it.
+
+If a ROM is missing, the screen tells you which one.
+
+### Updating
+
+To install a newer version, copy its `mindset-board.bin` to the board in the same way. This doesn't change the SD card, so you keep your ROMs, disks and settings.
+
+### If it doesn't work
+
+**esptool can't find the board.** Check that the cable is in the USB-C socket, and that it isn't a cable that only charges. If it still fails, tell esptool which port to use. On Windows, Device Manager shows this under "Ports":
 
 ```
-sudo apt install build-essential cmake git python3 python3-serial picocom libsdl3-dev
+esptool.exe --port COM3 write-flash 0 mindset-board.bin
 ```
 
-(If your distribution has no SDL3 package yet, build it from https://github.com/libsdl-org/SDL and install it.)
-
-## Linux : permission for the board's USB port
-
-The board's USB-C socket appears as `/dev/ttyACM0` (or ACM1 ... if there are others). To use it without being root :
-
-**1. A udev rule.** It lets anyone use the port, and tells ModemManager, which some distributions run, to leave it alone. Create `/etc/udev/rules.d/99-esp32p4.rules` containing :
-
-```
-# Espressif ESP32-P4 USB Serial/JTAG (the Olimex ESP32-P4-PC's USB-C socket)
-SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="1001", MODE="0666", ENV{ID_MM_DEVICE_IGNORE}="1"
-SUBSYSTEM=="usb", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="1001", MODE="0666"
-```
-
-Then make udev read it, and unplug and plug the board in again :
-
-```
-sudo udevadm control --reload-rules
-sudo udevadm trigger
-```
-
-**2. The dialout group.** Serial ports belong to it. Add yourself, then log out and in again :
+**Linux says "Permission denied".** Type the command below, then log out and log in again:
 
 ```
 sudo usermod -aG dialout $USER
 ```
 
-To check : with the board plugged in, `lsusb` shows `303a:1001 Espressif USB JTAG/serial debug unit`.
+**The port is busy.** Close any other program that is using the board, such as a serial terminal.
 
-## Getting the source
+## Installing it on Windows
 
-```
-git clone https://codeberg.org/paulscottrobson/mindset
-cd mindset
-```
+There is nothing to install: the emulator runs from its own folder.
 
-The Mindset's ROMs are in `documents/roms`, and are built into the emulator. The disks are in `software`.
-
-## Setting up the board
-
-1. **The SD card.** On the PC, make a directory `mindset` on it and copy the disks from `software` into that. The board starts with `mindset/disk0.imd` in drive A, so copy the one to start from to that name as well :
+1. Unpack the Windows download into a folder, such as `C:\mindset`. Keep `mindset.exe` and `SDL3.dll` together, as the program needs both.
+2. In that folder, create a folder called `roms`, and inside that a folder called `mindset`.
+3. Copy the ROM files into it. You should now have:
 
    ```
-   mkdir /media/you/card/mindset
-   cp software/*.imd /media/you/card/mindset
-   cp software/msdos-2.00.imd /media/you/card/mindset/disk0.imd
+   C:\mindset\mindset.exe
+   C:\mindset\SDL3.dll
+   C:\mindset\roms\mindset\ ... the four .rom files
    ```
 
-   (Later, `control.py` can do this with the card in the board.)
-2. **The monitor**, to the HDMI socket.
-3. **The keyboard** (and mouse, gamepads) to the USB-A sockets.
-4. **Sound**, to the 3.5mm jack, and the network cable.
-5. **The USB-C data cable**, to the PC, last : this powers the board.
+4. Double-click `mindset.exe`. After some seconds it shows the MINDSET logo, and waits for a disk.
 
-## Building and installing
+Windows may warn you that it doesn't recognise the program, because it isn't signed. Click "More info", then "Run anyway".
 
-In `source/apps/mindset` :
+If the window lists ROMs instead of starting, those files are missing or are the wrong ones. Check them against `roms.md`. It starts by itself once they are all there.
 
-```
-make upload
-```
+### Using disks
 
-This builds the emulator for the board, writes it to the board's flash over the USB-C cable, and restarts it. No buttons need pressing.
+Copy disk images (`.imd` or `.img`) into a folder called `mindset` on the SD card, or into the folder with the program. Press Print Screen, and choose "Put a disk in A, and start it".
 
-| Command | Does |
-| --- | --- |
-| `make compile` | Build it for the board, without writing it |
-| `make upload` | Build it, and write it to the board |
-| `make serial` | Show the board's log (Ctrl+A Ctrl+X leaves) |
-| `make all` | Upload, then show the log |
-| `make emulator` | Build it for the PC, as `build/mindset` in the top directory |
-| `make run` | Build it for the PC and run it |
-| `make clean` | Remove the build |
-
-If the board is not on `/dev/ttyACM0`, change `SERIAL_PORT` in `source/environment/common.linux.make`.
-
-The emulator stays in the board's flash : from then on the board starts the Mindset whenever it is powered, from any USB-C supply.
-
-## The PC version
-
-In the top directory :
-
-```
-make emulators
-build/mindset -storage software -disk0 msdos-2.00.imd
-```
-
-`-storage` is the directory that stands for the SD card. The Mindset writes to its disks, so use a copy of `software` if you want to keep those as they are.
-
-## If something goes wrong
-
-- **`make upload` can't find or open the port** : check that the cable carries data (`lsusb` shows the board), then the udev rule and the dialout group (above), and that nothing else has the port open (`make serial`, `control.py`, or a terminal program).
-- **Nothing on the monitor** : the log (`make serial`) says what happened at the start.
-- **The Mindset stays at "System Diagnostics in Progress"** : it takes some seconds. If it goes on, the disk in drive A isn't one that starts (several in `software` don't : `software/README.md`), or the card has no `mindset/disk0.imd`.
-- **The keyboard does nothing** : it must be on one of the USB-A sockets, not the USB-C.
+`usage.md` describes the menu, the keys and the other options.

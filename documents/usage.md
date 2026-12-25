@@ -1,16 +1,18 @@
-# Getting started
+# Using it
 
 There are two ways to run it, which behave the same :
 
 - **The board** : the Olimex ESP32-P4-PC, with an HDMI monitor, a USB keyboard, and an SD card with the disks in its `mindset` directory. [install.md](install.md) is how to set it up.
-- **The PC** : the same emulator in a window. `make emulators` builds it, as `build/mindset`.
+- **The PC** : the same emulator in a window. `make -C source/mindset emulator` builds it, as `build/mindset`. It needs CMake, gcc and SDL3.
+
+Either needs the ROMs : [roms.md](roms.md).
 
 ## Starting
 
-On the board, the Mindset starts when it is powered, with `mindset/disk0.imd` in drive A. On the PC :
+On the board, the Mindset starts when it is powered, with the disks that were in it last time. Print Screen is the menu, which puts them in. On the PC :
 
 ```
-build/mindset -storage software -disk0 msdos-2.00.imd -disk1 lumena.imd
+build/mindset -storage disks -disk0 msdos-2.00.imd -disk1 lumena.imd
 ```
 
 `-storage` is the directory the disks are in (it stands for the SD card), and drives 0 and 1 are DOS's A and B. After its checks, which take some seconds, the Mindset starts DOS from drive A, and the prompt is `A>`.
@@ -24,7 +26,16 @@ Then, for example :
 | GW-BASIC | DOS in A, `gw-basic.imd` in B | `b:` then `basic` |
 | Vyper (a game) | `vyper.imd` in A, and reset | it starts by itself |
 
-`software/README.md` says what all the disks are.
+[development/software.md](development/software.md) says what all the disks are.
+
+## The emulator's own keys
+
+| Key | Does |
+| --- | --- |
+| Print Screen, or F12 | The menu |
+| Scroll Lock | The debugger |
+| Ctrl-F12 | Turbo : as fast as it will go, or not |
+| Ctrl-Escape | Reset |
 
 ## The keyboard
 
@@ -32,28 +43,31 @@ The keys are where they are on a PC keyboard, except for these :
 
 | The Mindset's | Here |
 | --- | --- |
-| F10 | Num Lock (F10 is the debugger's) |
+| PRINT SCREEN | The numeric keypad's * (Print Screen is the menu's) |
+| SCROLL LOCK | Num Lock (Scroll Lock is the debugger's) |
 | START | Right Alt |
 | BREAK | Right Ctrl |
 | PAUSE | Pause |
 | SYS CONFIG | ALT and F11 |
 | RESET | ALT and F12 |
 
-ALT here is the left one. F12 alone is the disk and cartridge menu.
+ALT here is the left one. F12 alone is the menu.
 
 **SYS CONFIG** (ALT-F11) is the Mindset's own settings screen : the display (a monitor, or a television), the beeper, the order programs are looked for, the time, and the screen's position.
 
-## The disk and cartridge menu
+## The menu
 
-F12 opens it, and the Mindset stops while it is open. It shows one of four places : drive A, drive B, cartridge 1 or cartridge 2.
+Print Screen opens it, and the Mindset stops while it is open. Up and Down move, Return does or changes what is chosen, Left and Right change it, and Escape closes it.
 
-| Key | Does |
+| | |
 | --- | --- |
-| Up, Down, Page Up, Page Down | Move |
-| Return | Put that disk in the drive (or cartridge in the slot), or go into that directory. "(no disk)" and "(no cartridge)" take it out. |
-| Tab | The next place |
-| R | Reset the Mindset, with the disks left in |
-| F12, Escape, Backspace | Close it |
+| Put a disk in A, and start it | Choose one, and reset |
+| Drive A, Drive B | Choose the disk in it, or `(empty)` to take it out |
+| Cartridge slot 1, 2 | The same, for a cartridge (`.rom` or `.ram`) |
+| Speed | Times a real one's, or Turbo |
+| Mouse's connector, and speed | The joystick has the other connector |
+
+What is chosen is kept, and is there next time.
 
 What the Mindset writes to a disk goes to its file about 2 seconds after it stops writing, or at once when the disk is taken out : so wait a moment before turning the board off.
 
@@ -64,25 +78,23 @@ A directory called `hd0` at the top of the SD card (or of the PC's `-storage` di
 To make one that starts by itself, copy all of the DOS disk into it :
 
 ```
-python3 scripts/dosdisk.py all software/msdos-2.11.imd /media/you/card/hd0
+python3 source/scripts/dosdisk.py all disks/msdos-2.11.imd /media/you/card/hd0
 ```
 
-With no disk in drive A (take it out in the menu, and press R), the Mindset then starts from C. With one in, it starts from that as before, and C is there too.
+With no disk in drive A (take it out in the menu, and reset), the Mindset then starts from C. With one in, it starts from that as before, and C is there too.
 
-What DOS writes is in the real files about a second after it stops. The menu's third line shows the hard disks there are.
+What DOS writes is in the real files about a second after it stops. The menu shows the hard disks there are.
 
 ## Cartridges
 
-A cartridge is a file : `.rom` for ROM, `.ram` for battery backed RAM. The Mindset looks for a program in one only when it starts, so press R in the menu after putting a ROM cartridge in. SYS CONFIG sets whether the cartridges or the disk are tried first.
+A cartridge is a file : `.rom` for ROM, `.ram` for battery backed RAM. The Mindset looks for a program in one only when it starts, so choose Reset in the menu after putting a ROM cartridge in. SYS CONFIG sets whether the cartridges or the disk are tried first.
 
 What is in a RAM cartridge is kept in its file, saved a second or two after it stops changing. To make a new one, 8K and empty, give `-cart1` or `control.py cart` the name of a `.ram` file that isn't there. A ROM cartridge that has RAM too keeps it in a `.ram` file with the same name.
 
-On the board, `mindset/cart1.rom` (or `cart1.ram`) and `mindset/cart2.rom` (or `cart2.ram`) are put in when it starts, if they are on the SD card.
-
-No real Mindset ROM cartridge is known to have been copied. `scripts/makecart.py` makes one from a program of your own : it must be plain 8086 code, up to 64K, that starts at offset 8 of whatever segment CS says it is in.
+No real Mindset ROM cartridge is known to have been copied. `source/scripts/makecart.py` makes one from a program of your own : it must be plain 8086 code, up to 64K, that starts at offset 8 of whatever segment CS says it is in.
 
 ```
-python3 scripts/makecart.py game.bin game.rom
+python3 source/scripts/makecart.py game.bin game.rom
 build/mindset -storage . -cart1 game.rom
 ```
 
@@ -92,7 +104,7 @@ A USB mouse is the Mindset's mouse. On the PC, click in the window to use it, an
 
 ## The settings file
 
-`mindset.cfg` is written the first time the emulator runs : in the `-storage` directory on the PC, in `mindset` on the SD card. It is text, and can be edited.
+The menu's settings, and SYS CONFIG's, are kept in `mindset.cfg`, which is written the first time the emulator runs : in the `-storage` directory on the PC, in `mindset` on the SD card. It is text, and can be edited.
 
 | Name | |
 | --- | --- |
@@ -104,6 +116,8 @@ A USB mouse is the Mindset's mouse. On the PC, click in the window to use it, an
 | `mousespeed` | A percentage |
 | `timezone` | The board's, as POSIX writes it. `GMT0BST,M3.5.0/1,M10.5.0` is the United Kingdom's. |
 | `timeserver` | Where the board asks for the time. Nothing after the `=` for none. |
+| `speed` | Times a real one's, 1 to 16, or 0 for as fast as it will go |
+| `drivea`, `driveb`, `slot1`, `slot2` | What is in the drives and the cartridge slots |
 
 SYS CONFIG changes the first five. Holding SHIFT down as the Mindset starts ignores the file, in case its settings make the screen unreadable.
 
@@ -112,16 +126,17 @@ SYS CONFIG changes the first five. Holding SHIFT down as the Mindset starts igno
 | Option | |
 | --- | --- |
 | `-storage <dir>` | The directory for the disks and `mindset.cfg` |
-| `-disk0 <file>`, `-disk1 <file>` | The disks in drives A and B |
+| `-disk0 <file>`, `-disk1 <file>` | The disks in drives A and B (`-load` is the same as `-disk0`) |
 | (a directory `hd0` in that) | Drive C (above) |
 | `-cart1 <file>`, `-cart2 <file>` | The cartridges in slots 1 and 2 |
-| `-fast` | Flat out, rather than at the Mindset's speed (it is anyway, on the PC and the board, while a disk is being used) |
+| `-speed <n>` | n times the speed, 1 to 16. 0, or `max`, is flat out (it is anyway while a disk is being used) |
 | `-debug` | Start stopped, in the debugger |
-| `-control` | Let `control.py` connect (TCP port 6565) |
+| `-control [port]` | Let `control.py` connect (TCP port 6565, or another) |
 | `-type <text>`, `-typedelay <s>` | Type that, after that many seconds (60 if not given) |
 | `-headless` | No window |
-| `-seconds <n>` | Stop after that much of the Mindset's time |
-| `-screenshot <file>` | With `-seconds`, save the screen then (a PPM file) |
+| `-frames <n>` | Stop after that many frames, 60 a second |
+| `-screenshot <file>` | Save the display when it stops (a PPM file) |
+| `-dump <file>` | Save the memory then (1M), and the registers |
 | `-wav <file>` | Record the sound |
 | `-noconfig` | Take no notice of `mindset.cfg` |
 | `-realroms` | Run the supervisory and keyboard processors' own ROMs, rather than code that does what they do (slower : for comparing them) |
@@ -130,13 +145,13 @@ SYS CONFIG changes the first five. Holding SHIFT down as the Mindset starts igno
 
 ## The debugger
 
-F10 stops the Mindset and shows the debugger, on the board or the PC.
+Scroll Lock stops the Mindset and shows the debugger, on the board or the PC.
 
 | Key | Does |
 | --- | --- |
 | F1 | Reset |
 | F2 | Show the code at CS:IP again |
-| F5 | Run. F10 stops it again. |
+| F5, Escape, Scroll Lock | Run. Scroll Lock stops it again. |
 | F7 | One instruction |
 | F8 | One instruction, going over calls, interrupts, REP and LOOP |
 | F9 | Put the breakpoint at the top line of the code (or take it away) |
@@ -146,11 +161,11 @@ F10 stops the Mindset and shows the debugger, on the board or the PC.
 
 ## control.py
 
-`scripts/control.py` controls the emulator from the PC, while the Mindset runs. It talks to the board at `/dev/ttyACM0` (`--port` for another), or with `-r` to the PC's emulator, if that was started with `-control`. The board's log stops while it is connected, so close `make serial` first.
+`source/scripts/control.py` controls the emulator from the PC, while the Mindset runs. It talks to the board at `/dev/ttyACM0` (`--port` for another), or with `-r` to the PC's emulator, if that was started with `-control`. The board's log stops while it is connected, so close `make serial` first.
 
 ```
-python3 scripts/control.py ls mindset
-python3 scripts/control.py -r type 'dir\n'
+python3 source/scripts/control.py ls mindset
+python3 source/scripts/control.py -r type 'dir\n'
 ```
 
 **The storage** (the SD card) : names are from its top directory.
@@ -186,11 +201,15 @@ Don't change a disk that a program is in the middle of writing to.
 
 | | |
 | --- | --- |
-| `run <program> [files ...]` | Run a program from the PC (below) |
+| `dosrun <program> [files ...]` | Run a program from the PC (below) |
+| `run <frames>` | Run that many frames, then pause |
 | `type <text>` | Type. `\n` is RETURN, `\c` SYS CONFIG, `\r` RESET, `\p` waits a second |
-| `shot [local]` | The screen, as a PPM file |
+| `shot [local]` | The display, as a PNG file |
+| `key <keys> ...` | Press keys. Those joined with + go together : `ctrl+f12` |
+| `menu` | What the menu shows |
 | `mouse <dx> <dy> [l][r]` | Move the mouse, holding the left and right buttons if given |
-| `regs` | The 80186's registers |
+| `regs [reg=value ...]` | The 80186's registers |
+| `speed [n]`, `cores`, `bench` | The speed, and how busy the board is |
 | `peek <address> [count]`, `poke <address> <byte> ...` | Read and change memory. Addresses are 20 bits, in hex. |
 | `reset`, `pause`, `resume` | |
 | `time [set]` | The emulator's clock. `set` sets it from the PC's. |
@@ -200,18 +219,18 @@ Don't change a disk that a program is in the middle of writing to.
 Make a .COM or .EXE with any assembler or compiler for the 8086 (or a .BAT), with the Mindset at DOS's prompt, then :
 
 ```
-python3 scripts/control.py run hello.com
-python3 scripts/control.py run game.exe level1.dat level2.dat
+python3 source/scripts/control.py dosrun hello.com
+python3 source/scripts/control.py dosrun game.exe level1.dat level2.dat
 ```
 
 It makes a new disk, `run.imd`, with the program and any other files named after it, puts it in drive B, and types `b:hello`. A disk that was in drive B is taken out. `run.imd` is made anew each time, so don't keep anything on it.
 
-`scripts/dosdisk.py` works on disk images on the PC itself, without the emulator :
+`source/scripts/dosdisk.py` works on disk images on the PC itself, without the emulator :
 
 ```
-python3 scripts/dosdisk.py new work.imd
-python3 scripts/dosdisk.py put work.imd hello.com
-python3 scripts/dosdisk.py dir work.imd
+python3 source/scripts/dosdisk.py new work.imd
+python3 source/scripts/dosdisk.py put work.imd hello.com
+python3 source/scripts/dosdisk.py dir work.imd
 ```
 
-`developers-guide.pdf` has the BIOS's calls (graphics, sound, the mouse), and [hardware.md](hardware.md) what is under them. A program can tell neither the board nor the PC from the other.
+Mindset's Software Developer's Guide has the BIOS's calls (graphics, sound, the mouse), and [development/hardware.md](development/hardware.md) what is under them. A program can tell neither the board nor the PC from the other.

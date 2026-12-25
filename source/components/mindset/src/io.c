@@ -24,7 +24,7 @@
 //      needs the port exactly (an odd one too) and the bus's 16 bits, as trap.c says.
 //
 //      -replay (MCHSetReplay) gives each IN the value MAME's did, from a file made by
-//      scripts/tracecompare.py, to compare the two traces : see documents/status.md.
+//      source/scripts/tracecompare.py, to compare the two traces.
 //
 // *******************************************************************************************
 // *******************************************************************************************

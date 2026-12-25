@@ -4,7 +4,7 @@ VisiCorp's VisiOn (1983), the first graphical desktop for the IBM PC, made to ru
 Mindset : stage 17 of the emulator's plan, planned in `documents/plangui.md`.
 
 Here is what it needs to run on a Mindset, and a tool that sets it up. The installed program
-itself, as it was, is in `software/vision`.
+itself, as it was, is in `disks/vision`.
 
 ## What is here
 
@@ -17,14 +17,14 @@ itself, as it was, is in `software/vision`.
 
 ## Running it
 
-The installed program is in `software/vision` : ToastyTech's `visionzip.zip`
+The installed program is in `disks/vision` : ToastyTech's `visionzip.zip`
 (http://toastytech.com/guis/vision.html, "An unprotected preconfigured zip file"), unzipped,
 which has `VISION.EXE`, `VISIONAT.EXE` and the directory `VISI_ON`, unprotected. (Its
 MSCMOUSE.COM, a mouse driver for another mouse, is left out.)
 
 1. `make` here, for `build/MOUSE.COM`.
 2. A hard disk with MS-DOS 2.11 on it : a directory `hd0` in the emulator's storage, with
-   DOS's files (`control.py dall` copies a DOS disk into one ; see `documents/gettingstarted.md`).
+   DOS's files (`control.py dall` copies a DOS disk into one ; see `documents/usage.md`).
 3. `python3 tools/install.py <storage>/hd0` (`--from` takes another copy, a zip or a directory ;
    `--hires` makes it 640 x 400).
 4. Start the emulator with that storage and no floppy : DOS starts from C. Type `VON`.

@@ -17,7 +17,7 @@
 //      The Mindset has three : the supervisory 8042 and the sound 8042 (UPI-41 parts, which
 //      a host CPU reads and writes as a peripheral), and the keyboard's 8749 (an 8048 with
 //      EPROM). Only the supervisory one and the keyboard's are run; the sound 8042 is
-//      emulated by what it does (plan.md, stage 9), and only disassembled.
+//      emulated by what it does (csp.c), and only disassembled.
 //
 //      Each is an MCS48STATE. The machine fills in its ROM, its kind, and the functions
 //      that reach its pins (the ports, the test inputs), then calls MCS48Reset() and

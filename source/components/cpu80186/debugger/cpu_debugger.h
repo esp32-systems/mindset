@@ -48,7 +48,7 @@ int DBGExecute(int cycles);                                                     
 bool DBGIsShowing(void);                                                            // The debugger's screen is on the display.
 
 //
-//      The machine's, which the debugger runs (library/machine).
+//      The machine's, which the debugger runs (components/mindset).
 //
 int DBGMachineRun(int cycles);                                                      // Run, full speed ; stops at breakpoints.
 int DBGMachineStep(void);                                                           // One instruction.

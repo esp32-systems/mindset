@@ -1,0 +1,24 @@
+# Changes
+
+Newest first.
+
+## 25th December 2026 : the reference design
+
+It follows `/aux/systems/common/reference.md`. Five programs have the same pictures and sound as before (`../validation.md`).
+
+- **The ROMs are files**, in `/roms/mindset` on the SD card, and no longer built in (`../roms.md`).
+- **The ROMs, their disassembly, the disks and the Developer's Guide are out of the repository**, as they aren't ours to publish. They are still in the owner's copy.
+- **The shared parts** are the COMX-35's. The worker on the second core, and the fast memory, were added to `common`.
+- **The PC's display is 1280 x 720**, as the board's always was. It was 640 x 400.
+- **The menu** is on Print Screen, as well as F12, and has everything on one page, with the speed and the mouse.
+- **The debugger** is on Scroll Lock, where it was F10. So F10 is the Mindset's own F10, which was on Num Lock.
+- **PRINT SCREEN and SCROLL LOCK**, the Mindset's, are on the keypad's * and Num Lock.
+- **The disks and cartridges are remembered**, in `mindset.cfg`. The board always started with `mindset/disk0.imd`, and `cart1` and `cart2`, before.
+- **`-speed`** replaces `-fast`, and **`-frames`** `-seconds`. `-dump` is new.
+- **ESC** is the Mindset's. It closed the PC's program before.
+- **`control.py`** has `key`, `menu`, `speed`, `run` (frames), `cores` and `roms`. Its old `run` is `dosrun`, and `shot` makes a PNG.
+- **`runtests.py`** is new.
+
+## 15th December 2026
+
+It was written, in sixteen stages : `status.md`.

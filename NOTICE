@@ -1,4 +1,4 @@
-Cybervision emulator
+Mindset emulator
 Copyright (c) 2026 Paul Robson
 
 It is under the MIT License, which is in LICENSE. It has parts by others, under their own licences :
@@ -14,4 +14,4 @@ It is under the MIT License, which is in LICENSE. It has parts by others, under 
     ESP-IDF (Apache License 2.0), TinyUSB (MIT License) and Espressif's audio codec driver (Apache
     License 2.0) : the board only, and downloaded when it is built.
 
-The Cybervision's ROMs are not included. See roms.md.
+The Mindset's ROMs are not included. See roms.md.

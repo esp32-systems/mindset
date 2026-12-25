@@ -1,46 +1,39 @@
 # mindset
 
-### The Mindset computer, emulated on the ESP32-P4-PC board and on a PC
+### Mindset emulation on the ESP32-P4-PC board
 
-This is an emulator for the Mindset, the 1984 computer with an 80186, a graphics coprocessor, 16 colours from 512 and six voice sound. It runs the Mindset's own ROMs on the Olimex ESP32-P4-PC (HDMI, USB keyboard and mouse) and, the same code, on a PC. `documents/limits.md` has how close it is.
+This is an emulator for the Mindset, the 1984 computer with an 80186, a graphics coprocessor, 16 colours from 512 and six voice sound. It runs on the Olimex ESP32-P4-PC (HDMI, USB keyboard, mouse and gamepads, SD card) and, with the same code, on a PC.
 
-MS-DOS 2.00 and 2.11, GW-BASIC, Lumena, Designer, PC Paintbrush and the game Vyper run, at full speed on the board.
+Its ROMs and disks aren't here : `documents/roms.md` says what they are, and where they go. `documents/limits.md` says how close it is to a real one.
 
 | | |
 | :-: | --- |
-| **The machine** | 256K, two floppy drives and the stereo sound module. The BIOS runs its real ROM; the supervisory and keyboard processors are done by what their ROMs do (their ROMs can be run instead). |
-| **Disk images, not disks** | ImageDisk files (`.imd`) or plain images (`.img`), from the SD card, or a directory on the PC. What is written to a disk is in its file a couple of seconds later. |
+| **The machine** | 256K, two floppy drives and the stereo sound module. |
+| **What runs** | MS-DOS 2.00 and 2.11, GW-BASIC, Lumena, Designer, PC Paintbrush and the game Vyper. |
+| **Disks** | ImageDisk files (`.imd`) or plain images (`.img`). What is written is in the file a couple of seconds later. |
 | **Hard disks** | A directory on the SD card is drive C, its files ordinary ones. MS-DOS 2.11 starts from it. |
 | **Cartridges** | ROM, and battery backed RAM kept in a file. `makecart.py` makes a ROM cartridge from a program. |
-| **The menu** | F12, over the Mindset's screen : choose the disks and the cartridges, or reset. The Mindset stops while it is open. |
-| **The clock** | Right from the start : the PC's time, or, on the board with a network cable in, from the internet (NTP). |
-| **The settings** | What the Mindset's SYS CONFIG screen sets is kept in a text file, `mindset.cfg`. |
-| **Mouse and joysticks** | A USB mouse, and USB gamepads (or the numeric keypad). |
+| **The menu (Print Screen)** | The disks and cartridges, resetting, and the speed. |
+| **The debugger (Scroll Lock)** | The registers, code disassembled, interrupts, timers and memory. Step, step over, run to a breakpoint, reset. |
+| **Your own programs** | `control.py dosrun program.com` runs a program made on the PC. |
 
-### Debugging, and control from the PC
-
-| | |
-| :-: | --- |
-| **The debugger** | On the board and the PC : F10 stops the Mindset and shows the 80186's registers, code, interrupts, timers and memory. Step, step over, breakpoint, reset. |
-| **The log** | On the board's USB-C port (`make serial`) : how it starts, and every 5 seconds how busy it is. |
-| **`control.py`** | Talks to the board through its USB-C port, or to the PC's emulator, while the Mindset runs : copy files to and from the SD card, change disks, copy files on and off DOS disks, type, take a picture of the screen, read and change memory. |
-| **Running a program** | `control.py run program.com` puts a program made on the PC on a disk and runs it, with no SD card swapping. |
+```
+make -C source/mindset run ARGS="-disk0 msdos-2.11.imd"       on the PC
+make -C source/mindset upload                                 on the board
+```
 
 ## Documents
 
-| | |
+| In `documents/` | |
 | --- | --- |
-| [install.md](documents/install.md) | Setting up the board, and building it |
-| [gettingstarted.md](documents/gettingstarted.md) | Using it : the keys, disks, the menu, the debugger, `control.py` |
-| [limits.md](documents/limits.md) | What it doesn't do |
-| [hardware.md](documents/hardware.md) | What is known of the Mindset's hardware |
-| [developers-guide.pdf](documents/developers-guide.pdf) | Mindset's Software Developer's Guide, cleaned up |
-| [disassembly](documents/disassembly) | The four ROMs, disassembled |
-| [mame-differences.md](documents/mame-differences.md) | Where this and MAME's Mindset differ |
-| [plan.md](documents/plan.md), [status.md](documents/status.md) | What is done, how, and what is to come |
-| [software](software/README.md) | The disks |
+| `install.md` | Putting a ready made version on the board, or on Windows |
+| `roms.md` | The ROMs it needs, and where they go |
+| `usage.md` | How to build it and use it, the options, the disks, the keys, and `control.py` |
+| `limits.md` | What isn't emulated, or isn't exactly |
+| `enhancements.md` | What it has that a real one doesn't |
+| `validation.md` | Programs that were tried |
+| `todo.md` | What is left to do |
+| `components/` | A page for each part |
+| `development/` | For working on it. Start with `aistatus.md` |
 
-## Acknowledgements
-
-- Bitsavers, for the manuals and the disks.
-- MAME's Mindset driver, which worked out much of the wiring. (None of its code is here.)
+It is under the MIT licence (`LICENSE`), with some parts by others (`NOTICE`). Bitsavers has the manuals and disks. MAME's Mindset driver worked out much of the wiring, though none of its code is here.

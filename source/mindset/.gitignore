@@ -1,5 +1,0 @@
-# Made from documents/roms by the Makefile.
-bios_rom.c
-supervisor_rom.c
-keyboard_rom.c
-sound_rom.c

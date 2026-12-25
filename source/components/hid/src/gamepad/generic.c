@@ -14,7 +14,6 @@
 //      on its report descriptor ('D'). If it describes a gamepad (or the pad is in the quirk
 //      table) it is given the first free player slot, and its reports ('G') are decoded into
 //      that player's HIDGAMEPAD. Unplugging it ('U') frees the slot. With no pad as player 0, the keyboard stands in.
-//      See documents/library/gamepad.md.
 //
 
 #include "hid_module.h"

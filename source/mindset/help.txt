@@ -1,25 +1,25 @@
-  -seconds <n>     stop after n seconds of machine time
-  -screenshot <f>  with -seconds, save the display then, as a PPM file
-  -wav <file>      record the sound in a WAV file (16 bit stereo, 48kHz), right at any speed
-  -noconfig        ignore mindset.cfg, the settings, in the storage directory (as holding SHIFT at the start)
-  -realroms        run the supervisory and keyboard processors' own ROMs, not what does the same
-  -fast            run flat out, not in real time
-  -trace <count>   print the first <count> instructions run, with the registers, in the
-                   layout of MAME's debugger trace (to compare the two), then stop
-  -replay <file>   give IN the values MAME read, from a file made by
-                   scripts/tracecompare.py, so the two can be compared further
-  -listing <dir>   write disassemblies of the four ROMs (the BIOS, the supervisory,
-                   keyboard and sound processors') to that directory, and stop
-  -type <text>     type that on the keyboard (\n is RETURN, \c ALT-SYS CONFIG, \r ALT-RESET, \p a second's pause), after -typedelay seconds
-                   of machine time (default 60)
-  -disk0 <file>    put a disk image (.imd, or a plain .img) from the -storage directory in drive 0
-  -disk1 <file>    the same for drive 1
-  (a hard disk)    a directory called hd0 in the -storage directory is drive C (hd1 is D, hd2 E
-                   and hd3 F), for MS-DOS 2.11
-  -cart1 <file>    put a cartridge (.rom, or .ram, which is made if it isn't there) in slot 1
-  -cart2 <file>    the same for slot 2
+  -load <file>        put a disk image (.imd or .img, from the storage) in drive A
+  -disk0, -disk1 <f>  the same, for drives A and B
+  -cart1, -cart2 <f>  put a cartridge (.rom, or .ram, which is made if it isn't there) in a slot
+  -type <text>        type it, after -typedelay seconds (60) : \n RETURN, \c SYS CONFIG,
+                      \r ALT-RESET, \p a second's pause
+  -speed <n>          run at n times the speed (1-16) ; 0, or max, is flat out
+  -frames <n>         run for n frames (60 a second), then close
+  -screenshot <file>  save the display, as a PPM file on the PC, when it closes
+  -dump <file>        save the 80186's memory (1M) when it closes, and the registers
+  -wav <file>         record the sound (16 bit stereo, 48kHz)
+  -noconfig           ignore mindset.cfg, the settings
+  -realroms           run the supervisory and keyboard processors' own ROMs
+  -trace <count>      print the first instructions run, as MAME's debugger does, then stop
+  -replay <file>      give IN the values MAME read (source/scripts/tracecompare.py)
+  -listing <dir>      write disassemblies of the four ROMs there, and stop
 
-Keys : F12 opens the disk and cartridge menu (ALT-F12 is the Mindset's RESET, so ALT-RESET),
-       F10 stops in the debugger (the Mindset's F10 is on Num Lock).
-Mouse : click in the window to use it ; the middle button lets it go again.
-Joystick : a gamepad, or the numeric keypad (0 and . are its buttons).
+Print Screen (or F12) the menu, Scroll Lock the debugger, Ctrl-F12 turbo, Ctrl-Escape
+restart. Click in the window to use the mouse ; the middle button lets it go. ALT-F11 is
+SYS CONFIG, and ALT-F12 RESET.
+
+A directory called hd0 on the storage is drive C, for MS-DOS 2.11.
+
+Its ROMs go in roms/mindset on the storage : see documents/roms.md.
+
+Example : mindset -storage disks -load msdos-2.11.imd

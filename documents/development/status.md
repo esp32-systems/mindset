@@ -1,6 +1,8 @@
 # Status
 
-Where the Mindset emulator is, so the work can be picked up. Read with `plan.md`
+How each stage was done, from before the reference design : its paths, keys and options are the old ones (`changes.md`). `aistatus.md` is the present.
+
+Where the Mindset emulator is, so the work can be picked up. Read with `plans.md`
 (the stages : each one finished is marked (done) after its title) and
 `hardware.md` (what is known of the machine).
 

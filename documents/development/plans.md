@@ -1,5 +1,7 @@
 # Mindset Emulator Plan
 
+This is the plan it was made to. The paths, keys and options in it are from before the reference design (`changes.md`). The ROMs, disks and guide are no longer in the repository.
+
 ## Goal
 
 Emulate a Mindset computer (1984, 80186) well enough to start its BIOS, boot
@@ -470,3 +472,10 @@ with a plan of its own if it needs one.
 2. Set up the skeleton (stage 0) from the c65-emulator.
 3. Write the 80186 core, run the BIOS's opening code on it, and measure it on
    the board.
+
+## The reference design
+
+- [x] It follows `/aux/systems/common/reference.md`, on the PC, with the same pictures and sound as before (25th December 2026).
+- [x] It is built for the board.
+- [ ] It runs on the board at full speed.
+- [ ] It is on GitHub, and released.

@@ -12,7 +12,7 @@
 # *******************************************************************************************
 # *******************************************************************************************
 #
-#       python3 scripts/guide_convert.py downloads/docs/Mindset_Software_Developers_Guide.txt \
+#       python3 source/scripts/guide_convert.py downloads/docs/Mindset_Software_Developers_Guide.txt \
 #                                        documents/developers-guide.pdf
 #
 #       (A target ending .md writes the Markdown instead : the PDF is made from it. The PDF
@@ -636,7 +636,7 @@ def write_pdf(lines, contents, target, scan):
 
     story = [Paragraph("Mindset Software Developer's Guide", title),
              Paragraph(inline("Made from the OCR text of the scanned guide (bitsavers) by "
-                              "`scripts/guide_convert.py`, with the figures cut from the scan. The OCR's "
+                              "`source/scripts/guide_convert.py`, with the figures cut from the scan. The OCR's "
                               "mistakes are only partly put right : check the scan where it matters."), note),
              Spacer(1, 8)]
     toc = TableOfContents()
@@ -715,7 +715,7 @@ def main():
         return
     head = ["# Mindset Software Developer's Guide", "",                             # or the Markdown.
             "*Converted from the OCR text of the scanned guide (bitsavers), by "
-            "`scripts/guide_convert.py`. The figures are left out (see the PDF), and "
+            "`source/scripts/guide_convert.py`. The figures are left out (see the PDF), and "
             "the OCR's mistakes are only partly put right : check the PDF where it matters.*", "",
             "## Contents", ""]
     for level, title, anchor in writer.contents:

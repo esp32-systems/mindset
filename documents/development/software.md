@@ -1,8 +1,10 @@
 # The Mindset's software
 
+The disks aren't in the repository. The owner's copy has them in `disks/`.
+
 Floppy disk images (ImageDisk, `.imd`), from bitsavers
 (https://bitsavers.trailing-edge.com/bits/Mindset/), renamed. The emulator reads
-them as they are: `build/mindset -storage software -disk0 msdos-2.00.imd`.
+them as they are: `build/mindset -storage disks -disk0 msdos-2.00.imd`.
 
 | File | Was | What |
 | --- | --- | --- |
@@ -30,7 +32,7 @@ them as they are: `build/mindset -storage software -disk0 msdos-2.00.imd`.
 Four of the programs check for the original diskette by reading cylinder 40, one
 beyond the 40 cylinders (0-39) that a 360K disk has and that the dumps hold. The
 check always fails on the dumps, so the four disks here are patched. The
-originals, as dumped, are in `old/`.
+originals, as dumped, are in `disks/old/`.
 
 - `lumena.imd`, `LUMENA.COM` (a Forth program) : the word REALLY, which does
   the check and prints "Lumena requires that the original diskette be in

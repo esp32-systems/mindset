@@ -13,7 +13,7 @@
 #
 #       install.py <hard disk directory> [--from <visionzip.zip or a directory>] [--at] [--hires]
 #
-#       This takes the installed program (software/vision in this repository, unless --from
+#       This takes the installed program (disks/vision in this repository, unless --from
 #       says otherwise : ToastyTech's installed, unprotected copy, VISION.EXE, VISIONAT.EXE and
 #       the directory VISI_ON, as it was) and puts it on the hard disk with :
 #
@@ -45,7 +45,7 @@ MOUSE_TYPE_OFFSET = 0x206                                                       
 MOUSE_DRIVER = 3                                                                    # INT 33H.
 HERE = os.path.dirname(os.path.abspath(__file__))
 DRIVER = os.path.join(HERE,"..","build","MOUSE.COM")
-SOURCE = os.path.join(HERE,"..","..","software","vision")                          # The copy in the repository.
+SOURCE = os.path.join(HERE,"..","..","..","disks","vision")                        # The owner's copy (not committed).
 
 def readFiles(source):
     """The files of the installed VisiOn, from the zip or a directory : { name : bytes }, the
@@ -75,7 +75,7 @@ def setMouse(program):
 def main():
     parser = argparse.ArgumentParser(description = "Put VisiOn, set up for the Mindset, on a hard disk.")
     parser.add_argument("disk",help = "the hard disk's directory (such as storage/hd0)")
-    parser.add_argument("--from",dest = "source",default = SOURCE,help = "visionzip.zip, or a directory with its files (software/vision)")
+    parser.add_argument("--from",dest = "source",default = SOURCE,help = "visionzip.zip, or a directory with its files (disks/vision)")
     parser.add_argument("--at",action = "store_true",help = "use VISIONAT.EXE")
     parser.add_argument("--hires",action = "store_true",help = "640 x 400, not 640 x 200")
     args = parser.parse_args()

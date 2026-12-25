@@ -44,7 +44,7 @@ The rules of `plan.md` hold, with these for this stage :
 
 ## Layout
 
-Everything is in `vision/`, off the repository's root :
+Everything is in `source/vision/`, off the repository's root :
 
 ```
 vision/
@@ -116,7 +116,7 @@ the disk.
 
 - Done when: what it needs of the hardware is known, and written in `documents/vision.md`.
 - **So far** : it starts in 256K, from the hard disk, with DOS 2.11 (ToastyTech's installed,
-  unprotected copy, put there by `vision/tools/install.py`). The IBM ports it uses that the
+  unprotected copy, put there by `source/vision/tools/install.py`). The IBM ports it uses that the
   BIOS doesn't : the 8253's count (43 then 40, a few times as it starts, given 0) and the
   interrupt controller's mask (21, to let IRQ3 and 4 in for a serial mouse).
 
@@ -133,7 +133,7 @@ way, emulator only) or, for a real Mindset, with a driver that draws in the Mind
   level layer in `VISION.EXE` (the ROPs, and the code it makes for each font) : the next
   thing is to find that, and see whether drawing in the Mindset's own way (the GCP, its own
   640 x 200 mode) is worth putting in its place, for speed.
-- **640 x 400 done** (`install.py --hires`, `vision/tools/hires.py`). All the drawing is in
+- **640 x 400 done** (`install.py --hires`, `source/vision/tools/hires.py`). All the drawing is in
   `VISION.EXE` : one general bit blitter, for which every bitmap is two banks (even rows, odd
   rows), so the Mindset's 400 lines one after another are a "CGA" with 160 bytes a row pair
   and a bank of 80. The screen descriptor, the blitter's row bytes (doubled for the screen,
@@ -162,7 +162,7 @@ Mouse Systems mouse on it, would also do, but only on the emulator.)
 - Done when: the pointer follows the mouse and the buttons choose from menus.
 - **Done** another way, simpler, as VisiOn already has it : its mouse code (`VISION.EXE`,
   A03B) has a fourth kind of mouse, a DOS mouse driver by INT 33H, using only AX=0 (is there
-  one) and AX=3 (the buttons and the position). `vision/drivers/mouse.s` is that driver for
+  one) and AX=3 (the buttons and the position). `source/vision/drivers/mouse.s` is that driver for
   the Mindset (`MOUSE.COM`, a TSR), from INT EEH AH=1FH, either connector ; `install.py`
   sets the kind of mouse, a word at file offset 206H, to 3. Pointing, the highlights,
   clicking, and starting Word all work ; and VisiOn doesn't ask for the mouse to be
