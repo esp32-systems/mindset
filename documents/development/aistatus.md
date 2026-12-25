@@ -1,5 +1,7 @@
 # AI status
 
+**Version 1.0 is released**, and its own files were tried on Linux, Windows (Wine) and the board, where it keeps to full speed (25th December 2026).
+
 Read this first. It is for whoever picks the project up.
 
 ## What it is
@@ -25,7 +27,7 @@ An emulator of the Mindset for the Olimex ESP32-P4-PC, and for the PC with SDL3.
 ## Working rules
 
 - **The board is shared.** Use it only when the owner says so for that time, and as `/aux/systems/board.md` says. `make compile` is always all right.
-- **Commit at the end of each stage.** It has no repository on GitHub yet : `github.md` is for when it has.
+- **Commit at the end of each stage, and push it.** It is https://github.com/esp32-systems/mindset : `github.md`.
 - Build for the PC and the board, and run `tests.md`, before each commit.
 - Change a document in the same commit as what it describes. Take things out of `todo.md` when they are done.
 - No code is copied from MAME. FreeGEM's (GPL) may be, for GEM, in a directory of its own with its licence.
