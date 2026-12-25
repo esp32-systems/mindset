@@ -11,6 +11,4 @@ Outstanding work only. **When something is done, take it out of here.** As of 25
 
 ## Emulation
 
-- VisiOn (`development/plangui.md`) : its applications, and Calc at 640 x 400.
-- GEM Desktop (stage 18 of `development/plans.md`).
-- The RS-232 module, and then the parallel printer's. `development/status.md` has what is known.
+- The RS-232 module. `development/status.md` has what is known.

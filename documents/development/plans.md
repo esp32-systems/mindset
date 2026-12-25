@@ -370,33 +370,11 @@ line between them is no longer needed, and the only interface left is the
 - Done when: the logs match for all of the above, and DOS, SYS CONFIG and
   Lumena behave the same with either.
 
-### 17. VisiOn and its applications
+### 17. VisiOn and its applications (done)
 
 Port VisiCorp's VisiOn and its word processor, spreadsheet and graph applications to the
 Mindset, to run from the hard disk, from floppies and, if it fits, from a cartridge, with its
 work in `vision/` off the repository's root. It has its own plan : `plangui.md`.
-
-### 18. GEM Desktop
-
-Digital Research's GEM Desktop (1.1 or 1.2, 1985-86) and its applications (GEM Write, Paint,
-Draw, Graph) : the GUI that suits the Mindset best. It was made for an 8088 PC with 256K and
-DOS 2.x, runs from two floppies, and has a CGA 640 x 200 monochrome driver ; the Mindset's
-80186 is about twice an IBM PC. Its work in its own directory off the root (as `vision/`),
-with a plan of its own if it needs one.
-
-- Find a GEM 1.x disk set, and run it from floppies through the IBM trap with its CGA
-  driver, as VisiOn's display works.
-- The keyboard : it should read keys through the BIOS (INT 16H), not the IBM keyboard's
-  hardware (INT 9, port 60H), which the Mindset hasn't got and the trap won't fake.
-- The mouse : find how GEM 1.x reads it. If through an INT 33H driver, VisiOn's
-  (`vision/drivers/mouse.s`) does ; if its screen driver has the mouse code in it, for
-  particular mice, that is patched, or a Mindset driver written.
-- Then, if worth it : a screen driver of the Mindset's own (its 640 x 400 mode, or the
-  GCP). GEM's source was later released (FreeGEM, GPL) : code may be copied from it (the
-  user's word, an exception to copying from /aux/claude only), kept with its licence
-  beside it, and the parts copied said so in their banners.
-- Done when: the Desktop starts from floppies, the mouse and keyboard work, and at least
-  one application runs, saves and loads.
 
 ## Risks
 
