@@ -74,6 +74,13 @@ void COMUpdate(void) {
 }
 
 /**
+ * @brief      The tasks' times : the runtime has none.
+ */
+int COMGetTaskTimes(COMTASKTIME *times,int max) {
+    return 0;
+}
+
+/**
  * @brief      Print string on debug log.
  *
  * @param      format     Format string

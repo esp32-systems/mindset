@@ -15,6 +15,7 @@
 #endif
 #include <string.h>
 #include "apphelp.h"                                                         // APP_NAME and APP_HELP (CMake makes it)
+#include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>                                                         // Only in the file with main() : SDL3 needs it on some platforms.
 
 bool isAppRunning = true;
@@ -94,16 +95,20 @@ static void _Help(void) {
     #ifdef CPU_DEBUGGER
     printf("  -debug           start in the CPU debugger\n");
     #endif
-    printf("  -control         the serial link (scripts/control.py) on TCP port 6565\n");
+    printf("  -control [port]  the serial link (scripts/control.py) on TCP port 6565, or another\n");
     printf("  -uart            the UART on TCP port 6511\n");
     printf("  --help           show this, and stop\n\n");
     printf("Files on the storage are found in the storage directory, and can be in directories\n");
-    printf("in it (games/name). A full path on the PC (/home/me/name) is used as it is.\n");
+    printf("in it (games/name).\n");
     if (APP_HELP[0] != '\0') printf("\n%s options :\n%s",APP_NAME,APP_HELP);
 }
 
+static bool unattended = false;
+bool SYSIsUnattended(void) { return unattended; }
+const char *SYSProgramDirectory(void) { const char *path = SDL_GetBasePath();return path == NULL ? "" : path; }
+
 int main(int argc,char *argv[]) {
-    bool headless = false,debug = false;
+    bool headless = false,debug = false,control = false;
     SYSSetArguments(argc,argv);                                                     // (The application may have its own.)
     for (int i = 1;i < argc;i++) {                                                  // Options
         if (strcmp(argv[i],"--help") == 0 || strcmp(argv[i],"-help") == 0 ||        // --help : how to run it
@@ -111,24 +116,26 @@ int main(int argc,char *argv[]) {
         if (strcmp(argv[i],"-storage") == 0 && i+1 < argc) storageDirectory = argv[i+1]; // -storage <dir> : the SD card
         if (strcmp(argv[i],"-headless") == 0) headless = true;                      // -headless : no window or sound
         if (strcmp(argv[i],"-debug") == 0) debug = true;                            // -debug : start in the CPU debugger
-        if (strcmp(argv[i],"-control") == 0 && !SERListen(6565)) {                  // -control : the serial link on TCP
-            printf("Can't listen on port 6565.\n");
-            return 1;
+        if (strcmp(argv[i],"-control") == 0) {                                      // -control : the serial link on TCP
+            control = true;
+            int port = (i + 1 < argc && atoi(argv[i+1]) != 0) ? atoi(argv[i+1]) : 6565; // (or another)
+            if (!SERListen(port)) { printf("Can't listen on port %d.\n",port);return 1; }
         }
-        if (strcmp(argv[i],"-uart") == 0 && !SERListenUart(6511)) {                 // -uart : the serial port on TCP
+        if (strcmp(argv[i],"-uart") == 0 && !SERListenUart(6511)) {                 // -uart : the UART on TCP
             printf("Can't listen on port 6511.\n");
             return 1;
         }
     }
-    if (headless && debug) {                                                        // It couldn't be seen, or left.
-        printf("-debug and -headless can't be used together.\n");
+    if (headless && debug && !control) {                                            // It couldn't be seen, or left.
+        printf("-debug and -headless can only be used together with -control.\n");
         return 1;
     }
     #ifdef CPU_DEBUGGER
     if (debug) DBGStartStopped();
     #endif
+    unattended = headless && !control;
     SYSOpen(false,headless);                                                        // Start SDL and Mouse/Controller/Sound that use it
-    MAINPROGRAM();                                                                  // Run the program
+    const int result = MAINPROGRAM();                                                               // Run the program
     SYSClose();                                                                     // Close down
-    return exitCode;
+    return (exitCode != 0) ? exitCode : result;
 }

@@ -11,16 +11,16 @@
 
 #include "runtime.h"
 #include "sys/stat.h"
-#include "time.h"
 #include "dirent.h"
 #include "errno.h"
+#include <time.h>
 
 #ifdef _WIN32
 //
 //      Windows (MinGW) has no fstatat() or dirfd(), so the directory names are kept to stat()
 //      each entry by its full name.
 //
-#define MAXDIRPATHS     (8)                                                         // As MAXFILESDIRS in filesupport.c
+#define MAXDIRPATHS     (14)                                                        // As MAXFILESDIRS in filesupport.c
 static char dirPath[MAXDIRPATHS][FS_MAXFILENAMESIZE*2+2];
 #endif
 
@@ -48,6 +48,20 @@ int32_t FSOpenDirectory(char *dirName) {
     if (newHandle < MAXDIRPATHS) snprintf(dirPath[newHandle],sizeof(dirPath[0]),"%s",dirName);
     #endif
     return newHandle;
+}
+
+/**
+ * @brief      Fill in the structure, with what the board's FAT would say.
+ */
+static void _FillInfo(FSOBJECTINFO *fso,const char *name,const struct stat *info) {
+    strcpy(fso->name,name);
+    fso->isDirectory = S_ISDIR(info->st_mode);
+    fso->isHidden = false;
+    fso->isProtected = !S_ISDIR(info->st_mode) && (info->st_mode & S_IWUSR) == 0;
+    fso->size = fso->isDirectory ? 0 : (info->st_size > UINT32_MAX ? UINT32_MAX : (uint32_t)info->st_size);
+    struct tm *t = localtime(&info->st_mtime);
+    fso->date = (t->tm_year < 80) ? 0x21 : ((t->tm_year - 80) << 9) | ((t->tm_mon + 1) << 5) | t->tm_mday;
+    fso->time = (t->tm_hour << 11) | (t->tm_min << 5) | (t->tm_sec / 2);
 }
 
 /**
@@ -79,14 +93,7 @@ int32_t FSReadDirectory(int32_t handle,FSOBJECTINFO *fso) {
     #else
     if (fstatat(dirfd(*ppDir),next->d_name,&info,0) != 0) return FSMapErrorCode();  // Get its details, relative to the directory.
     #endif
-    strcpy(fso->name,next->d_name);
-    struct tm *when = localtime(&info.st_mtime);                                    // When, as the board's FAT has it.
-    fso->modified = (when == NULL || when->tm_year < 80) ? (1 << 21) | (1 << 16) :
-                    ((uint32_t)(when->tm_year - 80) << 25) | ((uint32_t)(when->tm_mon + 1) << 21) | ((uint32_t)when->tm_mday << 16) |
-                    ((uint32_t)when->tm_hour << 11) | ((uint32_t)when->tm_min << 5) | ((uint32_t)when->tm_sec / 2);
-    fso->isDirectory = S_ISDIR(info.st_mode);                                       // Directory flag.
-    fso->size = fso->isDirectory ? 0 :                                              // Size of file, as on the board's FAT
-                    (info.st_size > UINT32_MAX ? UINT32_MAX : (uint32_t)info.st_size);  // (which cannot be over 4GB).
+    _FillInfo(fso,next->d_name,&info);
     return 0;
 }
 
@@ -106,3 +113,38 @@ int32_t FSCloseDirectory(int32_t handle) {
     return 0;
 }
 
+/**
+ * @brief      Get the details of a file or directory (not the root).
+ *
+ * @param      fileName  Its name
+ * @param      fso       Pointer to an information structure
+ *
+ * @return     0 or error code
+ */
+int32_t FSStatus(char *fileName,FSOBJECTINFO *fso) {
+    struct stat info;
+    if (!FSProcessFileName(&fileName)) return FSERR_BADNAME;
+    if (stat(fileName,&info) != 0) return FSMapErrorCode();
+    char *name = strrchr(fileName,'/');
+    _FillInfo(fso,name != NULL ? name + 1 : fileName,&info);
+    return 0;
+}
+
+/**
+ * @brief      Get a file's 8.3 name.
+ *
+ * @param      fileName   Its name
+ * @param      shortName  FS_SHORTNAMESIZE + 1 characters
+ *
+ * @return     0 or error code
+ */
+int32_t FSGetShortName(char *fileName,char *shortName) {
+    char directory[600];
+    if (!FSProcessFileName(&fileName)) return FSERR_BADNAME;
+    snprintf(directory,sizeof(directory),"%s",fileName);
+    char *name = strrchr(directory,'/');
+    if (name == NULL) return FSERR_BADNAME;
+    *name = '\0';
+    FSMakeShortName(directory,name + 1,shortName);
+    return 0;
+}

@@ -44,12 +44,15 @@ __pycache__/
 .DS_Store
 Thumbs.db
 #
-#       Reference material fetched from the web (manuals, original ROM dumps, disk images,
-#       MAME's driver) : large, not ours, and not needed to build. The ROMs the emulator
-#       uses are in documents/roms.
+#       The PC version's SD card.
 #
+source/runtime/storage/
+#
+#       The ROMs, and others' documents, are not free to publish (documents/roms.md, development/sources.md).
+#
+documents/reference/
 downloads/
 #
-#       The emulator's settings, which it writes in the storage directory.
+#       The PC version's SD card, with the programs.
 #
-mindset.cfg
+disks/

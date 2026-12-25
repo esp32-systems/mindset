@@ -2,7 +2,7 @@
 # *******************************************************************************************
 #
 #       Name :      Makefile
-#       Purpose :   Top level makefile : builds or cleans every application
+#       Purpose :   Top level makefile : builds or cleans every application and test
 #       Date :      11th December 2026
 #       Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 #
@@ -16,7 +16,7 @@
 #
 # *******************************************************************************************
 
-APPS := $(patsubst %/Makefile,%,$(wildcard source/apps/*/Makefile))
+APPS := $(patsubst %/Makefile,%,source/mindset/Makefile $(wildcard source/tests/*/Makefile))
 
 .PHONY: build compile clean list emulators
 

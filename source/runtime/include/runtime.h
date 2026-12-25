@@ -51,6 +51,8 @@ void FSCDInitialise(void);
 char *FSCDMapCurrentName(char *name);
 extern const char *storageDirectory;                                                // The storage (SD card) : -storage, or the current directory.
 bool FSProcessFileName(char **pFileName);
+bool FSProcessNewName(char **pFileName);                                            // The last part is as given.
+void FSMakeShortName(const char *directory,const char *name,char *shortName);
 int32_t FSAllocateRecord(bool isDirectory);
 void FSFreeRecord(int32_t handle);
 

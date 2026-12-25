@@ -16,6 +16,8 @@
 
 static SDL_AudioStream *audioStream = NULL;
 static volatile SNDSOURCEFUNCTION soundSource = NULL;
+static int16_t recent[SOUND_RECENT * 2];                                            // The last played, a ring
+static volatile int recentNext = 0;
 static volatile bool muted = false;
 
 /**
@@ -40,6 +42,8 @@ static void SDLCALL _SOUNDCallback(void *userdata,SDL_AudioStream *stream,int ad
         for (int i = 0;i < count;i++) {
             _SNDSampleMix(&buffer[i*2],&buffer[i*2+1]);                             // Any samples and beep, over it.
             _SNDBeepMix(&buffer[i*2],&buffer[i*2+1]);
+            recent[recentNext] = buffer[i*2];recent[recentNext+1] = buffer[i*2+1];
+            recentNext = (recentNext + 2) % (SOUND_RECENT * 2);
         }
         SDL_PutAudioStreamData(stream,buffer,count * 2 * sizeof(int16_t));
         samples -= count;
@@ -96,6 +100,16 @@ int SNDGetSampleFrequency(void) {
  * @brief      Initialise the sound system : SYSOpen() has opened the device.
  */
 void SNDInitialise(void) {
+}
+
+/**
+ * @brief      The last sound played, for tests : exactly what went to the hardware.
+ *
+ * @param      stereo  SOUND_RECENT pairs of samples
+ */
+void SNDGetRecent(int16_t *stereo) {
+    int start = recentNext;                                                         // (A sample or two may be newer.)
+    for (int i = 0;i < SOUND_RECENT * 2;i++) stereo[i] = recent[(start + i) % (SOUND_RECENT * 2)];
 }
 
 /**

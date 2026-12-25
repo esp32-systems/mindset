@@ -13,8 +13,10 @@
 #include "sys/stat.h"
 #include "errno.h"
 #include "dirent.h"
+#include <ctype.h>
+#include <strings.h>
 
-#define MAXFILESDIRS    (8)                                                         // Max # of files/directories open.
+#define MAXFILESDIRS    (14)                                                        // Max # of files/directories open.
 
 //
 //      Each represents a file or directory.
@@ -66,7 +68,17 @@ int32_t FSMapErrorCode(void) {
         case 0:
             e = 0;break;
         case ENOENT:
+        case ENOTDIR:
             e = FSERR_EXIST;break;
+        case EEXIST:
+            e = FSERR_FOUND;break;
+        case EISDIR:
+        case EACCES:
+        case EPERM:
+        case ENOTEMPTY:
+            e = FSERR_DENIED;break;
+        case EROFS:
+            e = FSERR_PROTECTED;break;
         default:
             e = FSERR_SYSTEM;break;
     }
@@ -80,68 +92,141 @@ int32_t FSMapErrorCode(void) {
 const char *storageDirectory = ".";
 
 /**
- * @brief      Is a name a full path on the PC (/..., or C:... on Windows) ?
+ * @brief      Is a character allowed in an 8.3 name ?
  */
-static bool _IsPCPath(const char *name) {
-    if (name[0] == '/' || name[0] == '\\') return true;
-    return ((name[0] >= 'A' && name[0] <= 'Z') || (name[0] >= 'a' && name[0] <= 'z')) && name[1] == ':';
+static bool _IsShortCharacter(char c) {
+    return isalnum((unsigned char)c) || strchr("!#$%&'()-@^_`{}~",c) != NULL;
 }
 
 /**
- * @brief      Tidy a name : no double slashes, and \ on Windows.
+ * @brief      Is a name an 8.3 one already ?
  */
-static void _TidyName(char *buffer) {
-    char *p;
-    while (p = strstr(buffer,"//"),p != NULL) {                                     // Remove any double slashes. Don't think Linux minds
-        memmove(p,p+1,strlen(p+1)+1);                                               // but Windows uses it as a server marker ?
-                                                                                    // (memmove : strcpy must not overlap.)
+static bool _IsShort(const char *name) {
+    const char *dot = strrchr(name,'.');
+    int base = (dot != NULL) ? dot - name : (int)strlen(name),ext = (dot != NULL) ? (int)strlen(dot + 1) : 0;
+    if (base < 1 || base > 8 || ext > 3 || (dot != NULL && ext == 0)) return false;
+    for (const char *p = name;*p != '\0';p++) if (p != dot && !_IsShortCharacter(*p)) return false;
+    return true;
+}
+
+/**
+ * @brief      The parts of a long name's 8.3 name, before its number : LONGNA and TXT.
+ */
+static void _ShortParts(const char *name,char *base,char *ext) {
+    const char *dot = strrchr(name,'.');
+    int b = 0,e = 0;
+    for (const char *p = name;*p != '\0' && (dot == NULL || p < dot) && b < 6;p++) {
+        if (*p != ' ' && *p != '.') base[b++] = _IsShortCharacter(*p) ? toupper((unsigned char)*p) : '_';
     }
-    #if BACKSLASH==1                                                                // Make windows slashes correct.
-    for (p = buffer;*p != '\0';p++) if (*p == '/') *p = '\\';
-    #endif
+    for (const char *p = (dot != NULL) ? dot + 1 : "";*p != '\0' && e < 3;p++) {
+        if (*p != ' ') ext[e++] = _IsShortCharacter(*p) ? toupper((unsigned char)*p) : '_';
+    }
+    base[b] = ext[e] = '\0';
+}
+
+/**
+ * @brief      Make up an 8.3 name for a file, as FAT has : the PC doesn't. Those the same are
+ *             numbered in the order they are in the directory.
+ *
+ * @param[in]  directory  Its directory, on the PC
+ * @param[in]  name       Its name
+ * @param      shortName  FS_SHORTNAMESIZE + 1 characters
+ */
+void FSMakeShortName(const char *directory,const char *name,char *shortName) {
+    char base[7],ext[4],base2[7],ext2[4];
+    int number = 1;
+    if (_IsShort(name)) { strcpy(shortName,name);return; }
+    _ShortParts(name,base,ext);
+    DIR *d = opendir(directory);
+    struct dirent *entry;
+    while (d != NULL && (entry = readdir(d)) != NULL && strcmp(entry->d_name,name) != 0) {
+        if (_IsShort(entry->d_name) || strspn(entry->d_name,".") == strlen(entry->d_name)) continue;
+        _ShortParts(entry->d_name,base2,ext2);
+        if (strcmp(base,base2) == 0 && strcmp(ext,ext2) == 0) number++;
+    }
+    if (d != NULL) closedir(d);
+    int room = 8 - ((number > 999) ? 5 : (number > 99) ? 4 : (number > 9) ? 3 : 2);
+    snprintf(shortName,FS_SHORTNAMESIZE + 1,"%.*s~%d%s%s",room,base,number % 10000,ext[0] ? "." : "",ext);
+}
+
+/**
+ * @brief      Find a file in a directory, in any case, or by its 8.3 name, as FAT does.
+ *
+ * @param[in]  directory  The directory, on the PC
+ * @param[in]  name       The name wanted
+ * @param      found      Its real name, FS_MAXFILENAMESIZE + 1 characters
+ *
+ * @return     true if it is there.
+ */
+static bool _FindName(const char *directory,const char *name,char *found) {
+    DIR *d = opendir(directory);
+    struct dirent *entry;
+    bool ok = false;
+    while (d != NULL && !ok && (entry = readdir(d)) != NULL) {
+        if (strlen(entry->d_name) > FS_MAXFILENAMESIZE) continue;
+        ok = strcasecmp(entry->d_name,name) == 0;
+        if (!ok && strchr(name,'~') != NULL && !_IsShort(entry->d_name)) {
+            char shortName[FS_SHORTNAMESIZE + 1];
+            FSMakeShortName(directory,entry->d_name,shortName);
+            ok = strcasecmp(shortName,name) == 0;
+        }
+        if (ok) strcpy(found,entry->d_name);
+    }
+    if (d != NULL) closedir(d);
+    return ok;
 }
 
 /**
  * @brief      Preprocess a file or directory name. Names are in the storage directory, and
- *             can have directories in them (games/disk.d81) ; a full path on the PC that
- *             isn't in the storage directory (/home/me/disk.d81) is used as it is.
+ *             can have directories in them (games/chess.bas). They can't leave it. As the
+ *             board's FAT does, they match in any case.
  *
  * @param      pFileName  pointer to the file name string.
+ * @param[in]  isNew      true to leave the last part as it is given : it will be created.
  *
- * @return     true if valid, false if too long.
+ * @return     true if valid, false if too long, or it has .. in it.
  */
-
-bool FSProcessFileName(char **pFileName) {
-    static char buffer[512];
+static bool _ProcessName(char **pFileName,bool isNew) {
+    static char buffer[600];
     struct stat info;
-    char *original = *pFileName;
-    if (_IsPCPath(original) && strlen(original) < sizeof(buffer)) {                // A full path : on the PC, not the storage ?
-        strcpy(buffer,original);_TidyName(buffer);
-        char *name = FSCDMapCurrentName(original);
-        static char inStorage[512];
-        bool inStore = name != NULL &&
-            snprintf(inStorage,sizeof(inStorage),"%s/%s",storageDirectory,name) < (int)sizeof(inStorage);
-        if (inStore) _TidyName(inStorage);
-        if (stat(buffer,&info) == 0 && !(inStore && stat(inStorage,&info) == 0)) {
-            *pFileName = buffer;
-            return true;
-        }
-    }
-    char *name = FSCDMapCurrentName(original);                                      // Make it absolute.
+    char part[FS_MAXFILENAMESIZE + 1],found[FS_MAXFILENAMESIZE + 1];
+    char *name = FSCDMapCurrentName(*pFileName);                                    // Make it absolute.
     if (name == NULL) return false;                                                 // Too long.
-    if (snprintf(buffer,sizeof(buffer),"%s/%s",storageDirectory,name) >= (int)sizeof(buffer))
-        return false;                                                               // Too long.
-    _TidyName(buffer);
+    int length = snprintf(buffer,sizeof(buffer),"%s",storageDirectory);
+    if (length >= (int)sizeof(buffer)) return false;
+    while (*name != '\0') {
+        size_t size = strcspn(name,"/");
+        if (size > FS_MAXFILENAMESIZE) return false;
+        memcpy(part,name,size);part[size] = '\0';
+        name += size;name += strspn(name,"/");
+        if (size == 0 || strcmp(part,".") == 0) continue;
+        if (strcmp(part,"..") == 0 || strchr(part,'\\') != NULL) return false;
+        #ifdef _WIN32
+        if (strchr(part,':') != NULL) return false;
+        #endif
+        if (length + size + 2 > sizeof(buffer)) return false;
+        sprintf(buffer + length,"/%s",part);
+        if (stat(buffer,&info) != 0 && !(isNew && *name == '\0')) {                 // Not there, so look for it.
+            buffer[length] = '\0';
+            if (!_FindName(buffer,part,found)) strcpy(found,part);
+            if (length + strlen(found) + 2 > sizeof(buffer)) return false;
+            sprintf(buffer + length,"/%s",found);
+        }
+        length = strlen(buffer);
+    }
     *pFileName = buffer;
     return true;
 }
+
+bool FSProcessFileName(char **pFileName) { return _ProcessName(pFileName,false); }
+bool FSProcessNewName(char **pFileName) { return _ProcessName(pFileName,true); }
 
 /**
  * @brief      Allocate a record to be used to hold a file or directory object
  *
  * @param[in]  isDirectory  true for directory, false for file
  *
- * @return     handle of the record to used or -1 if none available.
+ * @return     handle of the record to used or an error if none available.
  */
 int32_t FSAllocateRecord(bool isDirectory) {
     for (int32_t i = 0;i < MAXFILESDIRS;i++) {
@@ -150,7 +235,7 @@ int32_t FSAllocateRecord(bool isDirectory) {
             return i;
         }
     }
-    return -1;
+    return FSERR_TOOMANY;
 }
 
 /**

@@ -21,10 +21,12 @@
 
 static const uint8_t descriptor[] = {                                               // The pad, as a HID report descriptor.
     0x05,0x01, 0x09,0x05, 0xA1,0x01,                                                // Generic desktop, gamepad, application
-    0x05,0x09, 0x19,0x01, 0x29,0x04, 0x15,0x00, 0x25,0x01,                          // Buttons 1-4, 0-1,
-    0x75,0x01, 0x95,0x04, 0x81,0x02,                                                // 4 x 1 bit.
-    0x05,0x01, 0x09,0x39, 0x15,0x00, 0x25,0x07, 0x75,0x04, 0x95,0x01, 0x81,0x42,    // Hat 0-7, 4 bits, null state.
-    0x09,0x30, 0x09,0x31, 0x15,0x81, 0x25,0x7F, 0x75,0x08, 0x95,0x02, 0x81,0x02,    // X Y, -127 to 127, 8 bits each.
+    0x05,0x09, 0x19,0x01, 0x29,0x10, 0x15,0x00, 0x25,0x01,                          // Buttons 1-16, 0-1,
+    0x75,0x01, 0x95,0x10, 0x81,0x02,                                                // 16 x 1 bit.
+    0x05,0x01, 0x09,0x39, 0x15,0x00, 0x25,0x07, 0x75,0x08, 0x95,0x01, 0x81,0x42,    // Hat 0-7, 8 bits, null state.
+    0x09,0x30, 0x09,0x31, 0x09,0x33, 0x09,0x34,                                     // X Y Rx Ry, -127 to 127, 8 bits each.
+    0x15,0x81, 0x25,0x7F, 0x75,0x08, 0x95,0x04, 0x81,0x02,
+    0x09,0x32, 0x09,0x35, 0x15,0x00, 0x26,0xFF,0x00, 0x95,0x02, 0x81,0x02,          // Z Rz (the triggers), 0 to 255
     0xC0
 };
 
@@ -38,7 +40,7 @@ static SDL_JoystickID padIds[MAXPADS];
  * @param[in]  n     The pad (0-3), its "USB device"
  */
 static void _CTLSend(uint8_t type,int n) {
-    static uint8_t packet[3];
+    static uint8_t packet[9];
     USBREPORT r;
     r.type = type;r.device = n + 1;r.instance = 0;
     r.vid = r.pid = 0xFFFF;
@@ -54,14 +56,24 @@ static void _CTLSend(uint8_t type,int n) {
         bool right = SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
         static const int8_t hat[3][3] = { { 7,0,1 },{ 6,8,2 },{ 5,4,3 } };          // [dy+1][dx+1], 8 is centred.
         int dx = right ? 1 : left ? -1 : 0,dy = down ? 1 : up ? -1 : 0;
-        packet[0] = (SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_NORTH) ? 0x01 : 0) | // Buttons 1-4 : top, right, bottom, left.
-                    (SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_EAST) ? 0x02 : 0) |
-                    (SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_SOUTH) ? 0x04 : 0) |
-                    (SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_WEST) ? 0x08 : 0) |
-                    (hat[dy+1][dx+1] << 4);
-        packet[1] = (uint8_t)(int8_t)(SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTX) / 258);
-        packet[2] = (uint8_t)(int8_t)(SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTY) / 258);
-        r.length = 3;
+        static const SDL_GamepadButton buttons[16] = {                              // Buttons 1-16 : top, right, bottom, left ;
+            SDL_GAMEPAD_BUTTON_NORTH,SDL_GAMEPAD_BUTTON_EAST,SDL_GAMEPAD_BUTTON_SOUTH,SDL_GAMEPAD_BUTTON_WEST,
+            SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,     // the rest as cheap pads have them (7 and 8
+            SDL_GAMEPAD_BUTTON_INVALID,SDL_GAMEPAD_BUTTON_INVALID,                  // are triggers, which are axes here).
+            SDL_GAMEPAD_BUTTON_BACK,SDL_GAMEPAD_BUTTON_START,SDL_GAMEPAD_BUTTON_LEFT_STICK,SDL_GAMEPAD_BUTTON_RIGHT_STICK,
+            SDL_GAMEPAD_BUTTON_GUIDE,SDL_GAMEPAD_BUTTON_MISC1,SDL_GAMEPAD_BUTTON_INVALID,SDL_GAMEPAD_BUTTON_INVALID
+        };
+        static const SDL_GamepadAxis axes[6] = {
+            SDL_GAMEPAD_AXIS_LEFTX,SDL_GAMEPAD_AXIS_LEFTY,SDL_GAMEPAD_AXIS_RIGHTX,SDL_GAMEPAD_AXIS_RIGHTY,
+            SDL_GAMEPAD_AXIS_LEFT_TRIGGER,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER
+        };
+        memset(packet,0,sizeof(packet));
+        for (int i = 0;i < 16;i++) {
+            if (buttons[i] != SDL_GAMEPAD_BUTTON_INVALID && SDL_GetGamepadButton(g,buttons[i])) packet[i >> 3] |= 1 << (i & 7);
+        }
+        packet[2] = hat[dy+1][dx+1];
+        for (int i = 0;i < 6;i++) packet[3+i] = (uint8_t)(SDL_GetGamepadAxis(g,axes[i]) / (i < 4 ? 258 : 128));
+        r.length = 9;
     }
     USBDispatchPacket(&r);
 }

@@ -10,6 +10,10 @@
 // *******************************************************************************************
 
 #include "runtime.h"
+#include <sys/stat.h>
+#ifndef _WIN32
+#include <sys/statvfs.h>
+#endif
 
 /**
  * @brief      Create a new file, deleting the old one if it exists.
@@ -53,11 +57,16 @@ int32_t FSDelete(char *fileName) {
  */
 int32_t FSRename(char *oldName,char *newName) {
     CHECKFSAVAILABLE();                                                             // Storage available ?
-    char old[520];
+    char old[600];
+    struct stat info,oldInfo;
     if (!FSProcessFileName(&oldName)) return FSERR_BADNAME;
     if (strlen(oldName) >= sizeof(old)) return FSERR_BADNAME;
     strcpy(old,oldName);                                                            // (The name is in a static buffer.)
-    if (!FSProcessFileName(&newName)) return FSERR_BADNAME;
+    if (stat(old,&oldInfo) != 0) return FSMapErrorCode();
+    char *existing = newName;                                                       // It must not be there, but it can be the
+    if (!FSProcessFileName(&existing)) return FSERR_BADNAME;                        // same file, to change its name's case.
+    if (stat(existing,&info) == 0 && info.st_ino != oldInfo.st_ino) return FSERR_FOUND;
+    if (!FSProcessNewName(&newName)) return FSERR_BADNAME;
     if (rename(old,newName) != 0) return FSMapErrorCode();
     return 0;
 }
@@ -95,3 +104,45 @@ int32_t FSDeleteDirectory(char *dirName) {
     return 0;
 }
 
+/**
+ * @brief      Delete a file, or an empty directory.
+ *
+ * @param      fileName  Its name
+ *
+ * @return     error code or 0 : unlike FSDelete(), it says if it couldn't.
+ */
+int32_t FSRemove(char *fileName) {
+    struct stat info;
+    if (!FSProcessFileName(&fileName)) return FSERR_BADNAME;
+    if (stat(fileName,&info) != 0) return FSMapErrorCode();
+    int r = S_ISDIR(info.st_mode) ? rmdir(fileName) : unlink(fileName);
+    return (r == 0) ? 0 : FSMapErrorCode();
+}
+
+/**
+ * @brief      Make a file read only, or not.
+ *
+ * @return     error code or 0
+ */
+int32_t FSProtect(char *fileName,bool on) {
+    struct stat info;
+    if (!FSProcessFileName(&fileName)) return FSERR_BADNAME;
+    if (stat(fileName,&info) != 0) return FSMapErrorCode();
+    const mode_t mode = info.st_mode & 07777;
+    if (S_ISDIR(info.st_mode)) return 0;                                            // (On the PC it would mean something else)
+    return (chmod(fileName,on ? (mode & ~0222) : (mode | S_IWUSR)) == 0) ? 0 : FSMapErrorCode();
+}
+
+/**
+ * @return     The room left, in K.
+ */
+uint32_t FSFreeSpace(void) {
+    #ifdef _WIN32
+    return 0;
+    #else
+    struct statvfs info;
+    if (statvfs(storageDirectory,&info) != 0) return 0;
+    const uint64_t k = (uint64_t)info.f_bavail * info.f_frsize / 1024;
+    return k > UINT32_MAX ? UINT32_MAX : k;
+    #endif
+}

@@ -76,3 +76,5 @@ void USBDispatchPacket(USBREPORT *r) {
         }
     }
 }
+
+void USBPretend(USBREPORT *r) { USBDispatchPacket(r); }                             // For tests

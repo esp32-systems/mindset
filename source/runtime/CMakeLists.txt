@@ -15,7 +15,7 @@
 #       and its sources below.
 #
 cmake_minimum_required(VERSION 3.13)
-project(runtime)
+project(runtime C)
 
 if (NOT CMAKE_BUILD_TYPE)                                                           # Optimised, unless asked otherwise
     set(CMAKE_BUILD_TYPE Release)                                                   # (-DCMAKE_BUILD_TYPE=Debug).
@@ -49,9 +49,9 @@ add_compile_options(-Wall -Wno-unused-variable -Wno-unused-function -Werror -Wno
 #       Include directories : the runtime's, and each part's.
 #
 include_directories(include)
-set(LIBDIR ${ROOTDIR}/library)
+set(LIBDIR ${ROOTDIR}/components)
 include_directories(${LIBDIR}/include)
-foreach(part common clock display usb keyboard hid sound storage cpu80186 mcs48 machine control)
+foreach(part common display usb hid keyboard sound storage roms clock cpu80186 mcs48 mindset control)
     include_directories(${LIBDIR}/${part}/include)
 endforeach()
 
@@ -90,11 +90,13 @@ include_directories(${CMAKE_BINARY_DIR}/generated)
 include_directories(${LIBDIR}/cpu80186/debugger)
 
 file(GLOB_RECURSE SHARED_LIB
+    "${LIBDIR}/common/src/font.c"
     "${LIBDIR}/keyboard/src/*.c"
     "${LIBDIR}/hid/src/*.c"
+    "${LIBDIR}/roms/src/*.c"
     "${LIBDIR}/cpu80186/src/*.c"
+    "${LIBDIR}/mindset/src/*.c"
     "${LIBDIR}/mcs48/src/*.c"
-    "${LIBDIR}/machine/src/*.c"
     "${LIBDIR}/control/src/*.c")
 if (CPU_DEBUGGER)
     file(GLOB debugger_sources "${LIBDIR}/cpu80186/debugger/*.c")
@@ -108,7 +110,7 @@ list(APPEND SHARED_LIB
 
 #
 #       The library parts are a static library, as they are on the board : an application
-#       gets only the parts it uses.
+#       gets only the parts it uses (the tests have no machine).
 #
 add_library(shared STATIC ${SHARED_LIB})
 #

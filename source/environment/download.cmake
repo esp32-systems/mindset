@@ -9,10 +9,10 @@
 
 include_guard(GLOBAL)
 
-get_filename_component(LIBRARY_DOWNLOAD_DIR "${CMAKE_CURRENT_LIST_DIR}/../../build" ABSOLUTE)
+get_filename_component(CYBERVISION_DOWNLOAD_DIR "${CMAKE_CURRENT_LIST_DIR}/../../build" ABSOLUTE)
 
 #
-#       library_download(<variable> <name> <url> <ref> [SUBMODULES <path>...])
+#       mindset_download(<variable> <name> <url> <ref> [SUBMODULES <path>...])
 #
 #       Downloads <url> at <ref> (a tag, branch or commit) into
 #       <repository>/build/<name>-<ref>, unless it is already there, and sets <variable>
@@ -21,9 +21,9 @@ get_filename_component(LIBRARY_DOWNLOAD_DIR "${CMAKE_CURRENT_LIST_DIR}/../../bui
 #       It downloads into a temporary directory, renamed when complete, so an interrupted
 #       download is never mistaken for a finished one.
 #
-function(library_download variable name url ref)
+function(mindset_download variable name url ref)
     cmake_parse_arguments(ARG "" "" "SUBMODULES" ${ARGN})
-    set(dir "${LIBRARY_DOWNLOAD_DIR}/${name}-${ref}")
+    set(dir "${CYBERVISION_DOWNLOAD_DIR}/${name}-${ref}")
 
     if (NOT EXISTS "${dir}/.download-complete")
         find_package(Git REQUIRED)
