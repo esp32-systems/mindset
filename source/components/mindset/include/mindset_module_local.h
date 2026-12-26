@@ -122,13 +122,23 @@ uint8_t AUDModuleRead(uint16_t port);                                           
 void AUDModuleWrite(uint16_t port,uint8_t data);
 
 //
-//      DRQ1 and INT0, each shared by the FDC and the trap (machine.c) : each asks for its
+//      The RS-232 module (rs232.c), in the second bay.
+//
+void RS2Reset(void);
+void RS2EndOfLine(void);                                                            // Bytes go, and come.
+uint8_t RS2Read(uint16_t port);                                                     // 80C0-80FF.
+void RS2Write(uint16_t port,uint8_t data);
+uint8_t RS2ReadID(void);
+
+//
+//      DRQ1 and INT0, each shared by the FDC and the trap (and INT0 by the RS-232 module) (machine.c) : each asks for its
 //      own, and the 80186 sees either.
 //
 #define DRQ1_FDC    (0)
 #define DRQ1_TRAP   (1)
 #define INT0_FDC    (0)
 #define INT0_TRAP   (1)
+#define INT0_RS232  (2)
 void MCHSetDRQ1(int source,bool on);
 void MCHDiskUsed(void);                                                             // A disk used : MCHDiskBusy() for a while.
 void MCHSetINT0(int source,bool on);

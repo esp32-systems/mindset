@@ -403,30 +403,20 @@ trap an IBM keyboard (INT 9, port 60H), which booters such as MS Flight Simulato
 untracked, made from a cracked 1.44M `.img` : 40 cylinders, 10 sectors of 512) both boot and
 draw their panel, then wait for a key from their own INT 9 handler, which never comes.
 
-Under way : **the RS-232 module**. Nothing written yet ; what is known, so far :
+**The RS-232 module is done** (26th December 2026) : `source/components/mindset/src/rs232.c`, in the second bay. What is known of it :
 
-- The module is an INS8250 UART (the ISV Toolkit Guide, App. Note RS232-001 ; MAME agrees),
-  its registers on the bay's even bytes : register n at bay + 2n, mirrored through the
-  bay's 64 bytes. Its ID byte is 73H (5FH is the 300 baud modem, 3FH another serial
-  module), bit 7 the UART's interrupt.
-- The BIOS (F800:0236) finds the serial modules (73H or 5FH) in the six bays and keeps
-  their bases at 0040:0000 (as the PC's COM ports), and the printers (70H) at 0040:0008 ;
-  the IDs of all six bays at BBE8:3F65. Then INT3 is made level triggered (FF3E = 12H).
-- The serial routines are F800:1847-1AE5 (each finds the base by 1ACC). F800:19FE is the
-  interrupt service, for up to 3 : it reads the IIR (base + 4) ; 04 is a byte received
-  (LSR base + 0AH, then RBR base + 0, into the buffer set by the guide's "Set Input
-  Buffer"), else the next byte of the output buffer goes to THR. It is called from the
-  INT0 handler (F800:0E64 : the FDC and IBM trap's interrupt) when BBE8:3F6F bit 0 is set
-  (by 196D, when interrupts are enabled). So the module's interrupt is very likely on INT0,
-  shared with the FDC and the trap : still to confirm.
-- The IBM trap sends 03F8-03FF and 02F8-02FF to COM1 / COM2's module (bit 3 of the MCR
-  inverted, as the guide says).
-- Still to find : the UART's clock (from the divisors the BIOS's INT 14H writes : MAME
-  guesses 1.5MHz, the PC's is 1.8432MHz). The host side exists : `COMUartSetup / Write /
-  Read` (the board's UEXT UART ; `-uart`, TCP 6511, on the PC).
-- To check it : GW-BASIC's OPEN "COM1:", and INT 14H, against a TCP terminal.
+- It is an INS8250 UART (the ISV Toolkit Guide, App. Note RS232-001 ; MAME agrees), its registers on the bay's
+  even bytes, mirrored through the bay's 64 bytes. Its ID byte is 73H (5FH is the 300 baud modem, 3FH another
+  serial module), bit 7 the UART's interrupt.
+- Its clock is 1.5MHz : the BIOS's divisors at F800:1292 are 852, 625, 313, 156, 78, 39, 20 and 10, for 110 to 9600 baud.
+- The BIOS (F800:0236) finds the serial modules (73H or 5FH) in the six bays and keeps their bases at 0040:0000 (as
+  the PC's COM ports), the printers (70H) at 0040:0008, and the IDs of all six bays at BBE8:3F65.
+- The serial routines are F800:1847-1AE5 (each finds the base by 1ACC). F800:19FE is the interrupt service, for up to 3 modules, called
+  from INT0's handler (F800:0E64), which the FDC and the IBM trap use too. GW-BASIC receives by it.
+- The IBM trap sends 03F8-03FF and 02F8-02FF to COM1 and COM2's module, with bit 3 of the modem control (OUT2) inverted. A PC's
+  program sets OUT2 to let the interrupt out, and the BIOS leaves it 0 and gets interrupts : so on the module 0 lets it out.
 
-Then the parallel printer module (ID 70H), to a file.
+Not done : the parallel printer module (ID 70H), to a file.
 
 The supervisory 8042 starts with valid settings, Monitor chosen unless `mindset.cfg` says
 otherwise, so the BIOS no longer stops at the SYS CONFIG screen : it shows its MINDSET logo, or boots the

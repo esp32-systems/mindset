@@ -308,15 +308,18 @@ void AUDWrite(uint16_t port,uint8_t data) {
 
 /**
  * @brief      8080-81FF : the module bays. The stereo module is in the first (its ports
- *             repeat through the bay's 64) ; the others are empty, FF.
+ *             repeat through the bay's 64), and the RS-232 one (rs232.c) in the second ;
+ *             the others are empty, FF.
  */
 uint8_t AUDModuleRead(uint16_t port) {
+    if (port >= 0x80C0 && port < 0x8100) return !SUPModuleIDMode() ? RS2Read(port) : (port & 1) ? 0xFF : RS2ReadID();
     if (port >= 0x80C0) return 0xFF;
     if (SUPModuleIDMode()) return (port & 1) ? 0xFF : MODULE_ID;
     return _AUDHostRead(&chips[1],port);
 }
 
 void AUDModuleWrite(uint16_t port,uint8_t data) {
+    if (port >= 0x80C0 && port < 0x8100 && !SUPModuleIDMode()) RS2Write(port,data);
     if (port >= 0x80C0 || SUPModuleIDMode()) return;                                // (The BIOS writes FF to each bay
     _AUDHostWrite(&chips[1],port,data);                                             // before it reads its ID.)
     if (chips[1].csp.mode != 0 || chips[1].csp.ram[0x50] != 0) stereo = true;

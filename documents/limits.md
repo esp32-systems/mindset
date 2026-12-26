@@ -4,7 +4,8 @@ What the emulator doesn't do, or does differently from a real Mindset. There was
 
 ## The machine
 
-- **256K of RAM**, two floppy drives and the stereo sound module : no other size, and none of the other modules (serial, parallel, modem).
+- **256K of RAM**, two floppy drives, the stereo sound module and one RS-232 module : no other size, and none of the other modules (parallel, modem).
+- **The RS-232 module has only its two data lines**, as the board's connector has. The inputs that say the other end is there (CTS, DSR, carrier) always do.
 - **The hard drive** isn't the Mindset's : its controller isn't there, only what DOS asks of it (below).
 - **Cartridges** do what the BIOS expects of them, but no real one has been copied, so none has been tried. The wait state some need is not counted.
 - **The IBM trap** is there (a program using an IBM PC's ports has them caught, and the Mindset's BIOS does what it can with them), so IBM programs run as far as they did on a Mindset, which is not all of them.

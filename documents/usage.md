@@ -102,6 +102,13 @@ build/mindset -storage . -cart1 game.rom
 
 A USB mouse is the Mindset's mouse. On the PC, click in the window to use it, and press the middle button to let it go. A USB gamepad is the joystick, and a second one takes the mouse's place. With no gamepad the numeric keypad is the joystick : 0 and . are its buttons.
 
+## The serial port
+
+An RS-232 module is in the second bay : COM1 to MS-DOS (`ECHO hello>COM1`) and GW-BASIC (`OPEN "COM1:9600,N,8,1" AS #1`), or `INT 14H`, at up to 9600 baud.
+
+- **On the board** it is the UEXT connector : pin 3 sends and pin 4 receives, at 3.3V, and nothing else is used. An RS-232 device needs a level converter, or it will damage the board.
+- **On the PC** it is TCP port 6511, with `-uart`. `nc localhost 6511` shows what is sent, and sends what is typed.
+
 ## The settings file
 
 The menu's settings, and SYS CONFIG's, are kept in `mindset.cfg`, which is written the first time the emulator runs : in the `-storage` directory on the PC, in `mindset` on the SD card. It is text, and can be edited.
@@ -132,6 +139,7 @@ SYS CONFIG changes the first five. Holding SHIFT down as the Mindset starts igno
 | `-speed <n>` | n times the speed, 1 to 16. 0, or `max`, is flat out (it is anyway while a disk is being used) |
 | `-debug` | Start stopped, in the debugger |
 | `-control [port]` | Let `control.py` connect (TCP port 6565, or another) |
+| `-uart` | The RS-232 module on TCP port 6511 |
 | `-type <text>`, `-typedelay <s>` | Type that, after that many seconds (60 if not given) |
 | `-headless` | No window |
 | `-frames <n>` | Stop after that many frames, 60 a second |

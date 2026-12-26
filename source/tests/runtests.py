@@ -14,6 +14,7 @@
 #
 #       programs    MS-DOS, Vyper, a CAD program, GW-BASIC and Lumena, each to a picture it should have
 #       dos         files copied to and from a DOS disk, and DOS reading them ; a hard disk (/hd0)
+#       serial      the RS-232 module : DOS's COM1, and GW-BASIC's, with this at the other end
 #       control     control.py's commands, the menu, the debugger, and the settings
 #
 #       "make emulator" first. The disks are in disks/ (documents/roms.md) : copies are used. They run flat out, with no
@@ -157,7 +158,43 @@ def Control():
         Check("The disk is there next time", "msdos-2.11.imd" in emulator.Do("disks"), emulator.Do("disks"))
         emulator.Close()
 
-TESTS = { "programs":Programs, "dos":Dos, "control":Control }
+def Serial():
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ("msdos-2.11.imd", "gw-basic.imd"): shutil.copy(os.path.join(DISKS, name), tmp)
+        emulator = Emulator(tmp, "-noconfig", "-uart", "-speed", "0", "-disk0", "msdos-2.11.imd", "-disk1", "gw-basic.imd")
+        try:
+            Do = emulator.Do
+            wire = socket.create_connection(("127.0.0.1", 6511), timeout = 10)
+            wire.settimeout(25)
+            def Hear(end):                                                      # What comes, until that
+                heard = b""
+                try:
+                    while not heard.endswith(end): heard += wire.recv(1)
+                except (socket.timeout, OSError): pass
+                return heard
+            Do("run", "2400")
+            Do("resume")
+            Do("type", "echo Hello from DOS>com1\\n")
+            heard = Hear(b"\r\n")
+            Check("DOS sends to COM1", heard == b"Hello from DOS\r\n", heard)
+            Do("type", "b:\\nbasic\\n\\p\\p\\p\\p\\p\\p\\p\\p")
+            lines = ['10 OPEN "COM1:9600,N,8,1" AS #1', '20 PRINT #1,"READY"', '30 LINE INPUT #1,A$', '40 PRINT #1,"GOT ";A$',
+                     '50 S=0:FOR I=1 TO 1000:S=S+ASC(INPUT$(1,#1)):NEXT', '60 PRINT #1,"SUM";S', '70 CLOSE:SYSTEM', 'RUN']
+            for line in lines: Do("type", line.replace("\\", "\\\\") + "\\n")
+            heard = Hear(b"READY\r")
+            Check("GW-BASIC opens COM1, and sends", heard.endswith(b"READY\r"), heard)
+            wire.sendall(b"Some words\r")
+            heard = Hear(b"words\r")
+            Check("and hears a line", b"GOT Some words" in heard, heard)
+            data = bytes(65 + n * 7 % 26 for n in range(1000))                  # By interrupts, into its buffer of 256
+            for n in range(0, 1000, 100): wire.sendall(data[n:n + 100]); time.sleep(0.2)
+            heard = Hear(str(sum(data)).encode() + b" \r")
+            Check("and a thousand bytes, all of them", str(sum(data)).encode() in heard, heard)
+            wire.close()
+        finally:
+            emulator.Close()
+
+TESTS = { "programs":Programs, "dos":Dos, "control":Control, "serial":Serial }
 
 for name in sys.argv[1:] or TESTS:
     TESTS[name]()

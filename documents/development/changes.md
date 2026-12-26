@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 26th December 2026 : version 1.2
+
+- **The RS-232 module**, in the second bay : COM1 to MS-DOS and GW-BASIC. On the board it is the UEXT connector, and on the PC a TCP port, with `-uart`. `usage.md`.
+
 ## 26th December 2026 : version 1.1
 
 - **The board's green LED flashes while something loads.**

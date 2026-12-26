@@ -6,7 +6,7 @@ Programs from outside that were tried, and what was seen.
 | --- | --- |
 | MS-DOS 2.00 and 2.11 | Start, and read and write floppies. 2.11 has the hard disks |
 | Vyper | Its title, and plays |
-| GW-BASIC | Starts. BEEP, SOUND and PLAY have the right pitches |
+| GW-BASIC | Starts. BEEP, SOUND and PLAY have the right pitches. `COM1:` sends, and receives a thousand bytes at 9600 baud without losing any |
 | Lumena | Draws with the mouse |
 | Designer, PC Paintbrush, 4-Point Graphics, the POP demo | Run |
 | VisiOn | Starts from a hard disk. Word takes text, and Calc and Graph work at 640 x 200 : `development/plangui.md` |

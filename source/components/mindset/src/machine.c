@@ -164,7 +164,7 @@ static const P186BUS dmaBus = {
 //      DRQ1 and INT0 are each wired to two things, the FDC and the IBM trap : the 80186
 //      sees either one's request.
 //
-static bool drq1[2],int0[2];
+static bool drq1[2],int0[3];
 
 /**
  * @brief      The FDC or the trap asks for DMA channel 1, or stops asking.
@@ -180,12 +180,12 @@ void MCHSetDRQ1(int source,bool on) {
 /**
  * @brief      The FDC or the trap interrupts on INT0, or stops.
  *
- * @param[in]  source  INT0_FDC or INT0_TRAP
+ * @param[in]  source  INT0_FDC, INT0_TRAP or INT0_RS232
  * @param[in]  on      Interrupting
  */
 void MCHSetINT0(int source,bool on) {
     int0[source] = on;
-    P186SetInput(0,int0[INT0_FDC] || int0[INT0_TRAP]);
+    P186SetInput(0,int0[INT0_FDC] || int0[INT0_TRAP] || int0[INT0_RS232]);
 }
 
 // *******************************************************************************************
@@ -232,6 +232,7 @@ static inline int _MCHLineCycles(int64_t *owed,int64_t hz) {
 static void _MCHEndOfLine(void) {
     SUPRunLine();
     FDCEndOfLine();                                                                 // Seeks and commands, by the line.
+    RS2EndOfLine();
     P186Sync(CPU86CyclesNow());
     int line = scanline;
     if (++scanline == MCH_LINES_PER_FRAME) {
@@ -488,6 +489,7 @@ void MCHReset(void) {
     FDCReset();
     TRPReset();
     AUDReset();
+    RS2Reset();
 }
 
 // *******************************************************************************************
