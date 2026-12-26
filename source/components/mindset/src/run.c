@@ -15,6 +15,7 @@
 //      the frames RUN asked for.
 //
 
+#include "storage_module.h"
 #include "mindset_module_local.h"
 #include "commit.h"                                                                 // BUILD_COMMIT (made by the build)
 #include "sound_module.h"
@@ -81,6 +82,7 @@ bool MCHUpdate(void) {
         framesRun++;
     }
     MCHRunFrame();
+    if (MCHDiskBusy()) STGLoading();                                                // Flash the LED
     busy += COMClockMicroseconds() - now;
     frames++;
     if (framesLeft != 0) framesLeft--;
