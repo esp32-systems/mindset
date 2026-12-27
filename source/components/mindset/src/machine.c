@@ -238,6 +238,9 @@ static void _MCHEndOfLine(void) {
     if (++scanline == MCH_LINES_PER_FRAME) {
         scanline = 0;
         frameCount++;
+        #ifdef CPU_DEBUGGER
+        DBGNewFrame();
+        #endif
     }
     VIDEndOfLine(line,scanline);                                                    // Drawn ; INT1, INT2 for the next.
     lineLeft += _MCHLineCycles(&owed86,MCH_CPU_HZ);

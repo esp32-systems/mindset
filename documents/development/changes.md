@@ -2,6 +2,12 @@
 
 Newest first.
 
+## Not released yet
+
+- **`control.py` is the same in every one of these emulators.** What is only for this one is in `machine.py`, beside it. All the commands are in `documents/control.md`. Some have changed : `uncart 1` is `cart 1 -`, `run` takes its frames in decimal. It can `try` a file from the PC, and `shot` takes PNG or PPM.
+- **The debugger's keys are the same in every one of these emulators.** Up and Down move its memory, and Escape runs it. They are all in `documents/usage.md`.
+- **The debugger's cycles are those since the frame began**, in decimal.
+
 ## 26th December 2026 : version 1.2
 
 - **The RS-232 module**, in the second bay : COM1 to MS-DOS and GW-BASIC. On the board it is the UEXT connector, and on the PC a TCP port, with `-uart`. `usage.md`.

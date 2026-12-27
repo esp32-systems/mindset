@@ -165,62 +165,21 @@ Scroll Lock stops the Mindset and shows the debugger, on the board or the PC.
 | F9 | Put the breakpoint at the top line of the code (or take it away) |
 | 0-9, A-F | Type in the code's address, SSSS:OOOO |
 | SHIFT or CTRL with those | The memory view's address, 5 digits |
+| Up, Down | The memory, a screenful back or on |
 | Tab, held | Show the Mindset's screen |
 
-## control.py
+## Controlling it from the PC
 
-`source/scripts/control.py` controls the emulator from the PC, while the Mindset runs. It talks to the board at `/dev/ttyACM0` (`--port` for another), or with `-r` to the PC's emulator, if that was started with `-control`. The board's log stops while it is connected, so close `make serial` first.
+`source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or with `-r` the PC version, if that was started with `-control`. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands, as `-h` does.
 
 ```
-python3 source/scripts/control.py ls mindset
-python3 source/scripts/control.py -r type 'dir\n'
+control.py ls /mindset               list the files there
+control.py disk 0 /mindset/dos.imd   put a disk in drive A
+control.py type 'dir\n'              type
+control.py shot                      save the display, as shot.png
 ```
-
-**The storage** (the SD card) : names are from its top directory.
-
-| | |
-| --- | --- |
-| `ls [dir]` | List it |
-| `get <file> [local]`, `put <local> [file]` | Copy a file from it, or to it |
-| `rm <file>`, `mv <old> <new>`, `mkdir <dir>` | Delete, rename, make a directory |
-
-**Disks** : a `<disk>` is an image on the storage, or `0` or `1` for the one in that drive.
-
-| | |
-| --- | --- |
-| `disks` | What is in each drive, and the hard disks |
-| `mount [drive] <image>`, `umount [drive]` | Put a disk in, take it out |
-| `new <image>` | Make an empty 360K DOS disk |
-| `dir <disk> [dir]` | List the files on it |
-| `dget <disk> <file> [local]`, `dput <disk> <local> [file]` | Copy a file off it, or on to it |
-| `dall <disk> [dir]` | Copy all of it into a directory of the storage (`hd0` if not given). Then `reset`. |
-| `drm <disk> <file>` | Delete a file on it |
-
-**Cartridges** : the slots are 1 and 2.
-
-| | |
-| --- | --- |
-| `carts` | What is in each slot |
-| `cart <slot> <file>`, `uncart <slot>` | Put a cartridge in, take it out. Then `reset`, to start it. |
 
 Don't change a disk that a program is in the middle of writing to.
-
-**The Mindset**
-
-| | |
-| --- | --- |
-| `dosrun <program> [files ...]` | Run a program from the PC (below) |
-| `run <frames>` | Run that many frames, then pause |
-| `type <text>` | Type. `\n` is RETURN, `\c` SYS CONFIG, `\r` RESET, `\p` waits a second |
-| `shot [local]` | The display, as a PNG file |
-| `key <keys> ...` | Press keys. Those joined with + go together : `ctrl+f12` |
-| `menu` | What the menu shows |
-| `mouse <dx> <dy> [l][r]` | Move the mouse, holding the left and right buttons if given |
-| `regs [reg=value ...]` | The 80186's registers |
-| `speed [n]`, `cores`, `bench` | The speed, and how busy the board is |
-| `peek <address> [count]`, `poke <address> <byte> ...` | Read and change memory. Addresses are 20 bits, in hex. |
-| `reset`, `pause`, `resume` | |
-| `time [set]` | The emulator's clock. `set` sets it from the PC's. |
 
 ## Writing programs on the PC
 

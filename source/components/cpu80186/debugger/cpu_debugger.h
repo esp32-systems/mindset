@@ -45,6 +45,7 @@ void DBGStartStopped(void);                                                     
 void DBGSetIdle(void (*function)(void));                                            // Called all the time while stopped
 bool DBGIsStopped(void);
 int DBGExecute(int cycles);                                                         // Run the machine, under the debugger
+void DBGNewFrame(void);                                                             // The machine : a frame begins (CY counts from it)
 bool DBGIsShowing(void);                                                            // The debugger's screen is on the display.
 
 //
