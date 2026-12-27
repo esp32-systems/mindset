@@ -21,7 +21,7 @@ build/mindset -headless -noconfig -storage disks -speed 0 -frames 7200 -disk0 vy
 ```
 
 2. Run the tests in `tests.md`. Only what is in `limits.md` may differ.
-3. When GitHub has built it, `python3 source/scripts/flash.py` puts its file on the board, if the owner says that the board can be used. Then the same, with `control.py` : `mount`, `reset`, `shot`, and `cores` for the speed, which should be all of a real one's.
+3. When GitHub has built it, `python3 source/scripts/flash.py` puts its file on the board, if the owner says that the board can be used. Then the same, with `control.py` : `disk`, `reset`, `shot`, and `cores` for the speed, which should be all of a real one's.
 
 If all that is right :
 

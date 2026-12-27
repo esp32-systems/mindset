@@ -96,19 +96,19 @@ def Dos():
         try:
             Do = emulator.Do
             Do("new", "test.imd")
-            Do("mount", "1", "test.imd")
+            Do("disk", "1", "test.imd")
             Do("dput", "1", mine, "MINE.TXT")
             Check("dput, and dir", "MINE.TXT" in Do("dir", "1").upper(), Do("dir", "1"))
-            Check("disks", "test.imd" in Do("disks") and "Hard disk C" in Do("disks"), Do("disks"))
-            Do("run", "2400")
+            Check("disks", "test.imd" in Do("disk") and "C" in Do("hard"), Do("disk"))
+            Do("run", "9216")
             Do("resume")
             Do("type", "copy b:mine.txt c:copied.txt\\n\\p\\p\\p\\pcopy c:hello.txt b:\\n\\p\\p\\p\\p")
-            Do("run", "1200")
+            Do("run", "4608")
             copied = os.path.join(tmp, "hd0", "COPIED.TXT")
             names = os.listdir(os.path.join(tmp, "hd0"))
             Check("DOS copies from a floppy to the hard disk", any(n.upper() == "COPIED.TXT" for n in names) and
                   open(os.path.join(tmp, "hd0", [n for n in names if n.upper() == "COPIED.TXT"][0])).read() == "Some text of mine\n", names)
-            Do("umount", "1")
+            Do("eject", "1")
             Do("dget", "test.imd", "HELLO.TXT", os.path.join(here, "back.txt"))
             back = os.path.join(here, "back.txt")
             Check("and from it, to a floppy", os.path.exists(back) and open(back).read() == "Hello\n", Do("dir", "test.imd"))
@@ -121,7 +121,7 @@ def Control():
         emulator = Emulator(tmp)
         try:
             Do = emulator.Do
-            Check("status", "running" in Do("status"), Do("status"))
+            Check("status", "Running" in Do("status"), Do("status"))
             Do("poke", "20000", "12", "34")
             Check("poke, and peek", "12 34" in Do("peek", "20000", "2"), Do("peek", "20000", "2"))
             Do("pause")
@@ -135,12 +135,12 @@ def Control():
             menu = Do("menu")
             Check("It lists the disks", "msdos-2.11.imd" in menu and "vyper.imd" in menu, menu)
             Do("key", "down", "return")
-            Check("One goes in, and the menu shuts", "msdos-2.11.imd" in Do("disks") and "shut" in Do("menu"), Do("disks") + Do("menu"))
+            Check("One goes in, and the menu shuts", "msdos-2.11.imd" in Do("disk") and "shut" in Do("menu"), Do("disk") + Do("menu"))
             cfg = os.path.join(tmp, "mindset.cfg")
             text = open(cfg).read() if os.path.exists(cfg) else ""
             Check("The settings are kept", "msdos-2.11.imd" in text, text)
             Do("key", "ctrl+f12")
-            Check("Ctrl-F12 is turbo", "flat out" in Do("speed"), Do("speed"))
+            Check("Ctrl-F12 is turbo", "Flat out" in Do("speed"), Do("speed"))
             Do("key", "ctrl+f12")
             Do("key", "scroll")
             time.sleep(0.3)
@@ -151,11 +151,11 @@ def Control():
             time.sleep(0.5)
             Check("and F5 runs it", a != Do("status"), a)
             Do("run", "50")
-            Check("run", "paused" in Do("status"), Do("status"))
+            Check("run", "Paused" in Do("status"), Do("status"))
         finally:
             emulator.Close()
         emulator = Emulator(tmp)
-        Check("The disk is there next time", "msdos-2.11.imd" in emulator.Do("disks"), emulator.Do("disks"))
+        Check("The disk is there next time", "msdos-2.11.imd" in emulator.Do("disk"), emulator.Do("disk"))
         emulator.Close()
 
 def Serial():
@@ -172,7 +172,7 @@ def Serial():
                     while not heard.endswith(end): heard += wire.recv(1)
                 except (socket.timeout, OSError): pass
                 return heard
-            Do("run", "2400")
+            Do("run", "9216")
             Do("resume")
             Do("type", "echo Hello from DOS>com1\\n")
             heard = Hear(b"\r\n")
