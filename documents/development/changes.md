@@ -2,7 +2,7 @@
 
 Newest first.
 
-## Not released yet
+## 28th December 2026 : version 1.4
 
 - **On the SD card, everything is in `/mindset`** : the ROMs in `/mindset/system`, which were in `/roms`. Move yours, or it won't find them.
 
