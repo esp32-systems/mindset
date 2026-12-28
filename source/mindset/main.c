@@ -29,7 +29,7 @@
 #include "cpu_debugger.h"
 #endif
 
-static ROMFILE romFiles[] = {                                                       // In /roms/mindset
+static ROMFILE romFiles[] = {                                                       // In /mindset/system
     { "bios-1.7.rom",0x8000,NULL },
     { "supervisor-8042.rom",0x0800,NULL },
     { "keyboard-8749-3.0.rom",0x0800,NULL },
