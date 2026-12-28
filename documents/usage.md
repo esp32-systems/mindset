@@ -201,3 +201,7 @@ python3 source/scripts/dosdisk.py dir work.imd
 ```
 
 Mindset's Software Developer's Guide has the BIOS's calls (graphics, sound, the mouse), and [development/hardware.md](development/hardware.md) what is under them. A program can tell neither the board nor the PC from the other.
+
+## The launcher
+
+On a board with the launcher, which keeps several systems in its flash, **Shift-Pause goes to the launcher's menu**. The machine is stopped at once, as when the board is reset. Without the launcher it does nothing.
