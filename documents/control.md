@@ -30,7 +30,7 @@ Numbers are in hex (`$` or `0x` may go before them, `#` for decimal), but counts
 | `dall <disk> [dir]` | copy all of a DOS disk into a directory of the storage (hd0, drive C, if not given). Then reset, for DOS to see it. |
 | `dput <disk> <local> [file]` | copy a file on to a DOS disk (replacing any) |
 | `drm <disk> <file>` | delete a file from a DOS disk |
-| `roms [local dir]` | put the ROMs in /mindset/system (from build/roms/mindset) |
+| `roms [local dir]` | put the ROMs in /systems/roms/mindset (from build/roms/mindset) |
 
 ## Disks, tapes and cartridges
 
