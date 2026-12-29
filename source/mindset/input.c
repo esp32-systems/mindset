@@ -38,11 +38,14 @@ static void _KeyHandler(uint8_t code,uint8_t modifiers,bool isDown) {
     const bool ctrl = (modifiers & ANY_CTRL) != 0;
     if (!isDown) return;
     #ifdef CPU_DEBUGGER
-    if (DBGIsStopped()) return;                                                     // They are the debugger's.
+    if (DBGIsStopped()) { DBGKeyPressed(code);return; }                             // They are the debugger's.
     #endif
     if (code == KEY_F12 && ctrl) { turboWanted = true;return; }
     if (code == KEY_F12 && (modifiers & ANY_ALT) != 0 && !MENIsOpen()) return;
     if (MENKey(code)) return;
+    #ifdef CPU_DEBUGGER
+    DBGKeyPressed(code);
+    #endif
     if (ctrl && code == KEY_ESC) resetWanted = true;
 }
 

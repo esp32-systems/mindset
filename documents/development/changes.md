@@ -2,6 +2,10 @@
 
 Newest first.
 
+## Since version 1.4
+
+- **A quick tap of Scroll Lock always stops it for the debugger**, and quick taps of the debugger's own keys work too. One that was let go before the debugger looked was missed.
+
 ## 28th December 2026 : version 1.4
 
 - **On the SD card, everything is in `/mindset`** : the ROMs in `/mindset/system`, which were in `/roms`. Move yours, or it won't find them.
