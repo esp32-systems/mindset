@@ -9,7 +9,7 @@ Either needs the ROMs : [roms.md](roms.md).
 
 ## Starting
 
-On the board, the Mindset starts when it is powered, with the disks that were in it last time. Print Screen is the menu, which puts them in. On the PC :
+On the board, the Mindset starts when it is powered, with the disks that were in it last time. Ctrl-F11 is the menu, which puts them in. On the PC :
 
 ```
 build/mindset -storage disks -disk0 msdos-2.00.imd -disk1 lumena.imd
@@ -32,7 +32,7 @@ Then, for example :
 
 | Key | Does |
 | --- | --- |
-| Print Screen | The menu |
+| Ctrl-F11 | The menu |
 | Scroll Lock | The debugger |
 | Ctrl-F12 | Turbo : as fast as it will go, or not |
 | Ctrl-Escape | Reset |
@@ -43,7 +43,7 @@ The keys are where they are on a PC keyboard, except for these :
 
 | The Mindset's | Here |
 | --- | --- |
-| PRINT SCREEN | The numeric keypad's * (Print Screen is the menu's) |
+| PRINT SCREEN | The numeric keypad's * |
 | SCROLL LOCK | Num Lock (Scroll Lock is the debugger's) |
 | START | Right Alt |
 | BREAK | Right Ctrl |
@@ -57,7 +57,7 @@ ALT here is the left one.
 
 ## The menu
 
-Print Screen opens it, and the Mindset stops while it is open. Up and Down move, Return does or changes what is chosen, Left and Right change it, and Escape closes it.
+Ctrl-F11 opens it, and the Mindset stops while it is open. Up and Down move, Return does or changes what is chosen, Left and Right change it, and Escape closes it.
 
 | | |
 | --- | --- |
@@ -172,7 +172,7 @@ Scroll Lock stops the Mindset and shows the debugger, on the board or the PC.
 
 ## Controlling it from the PC
 
-`source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or with `-r` the PC version, if that was started with `-control`. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands, as `-h` does.
+`source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or with `-r` the PC version, if that was started with `-control`. In the Windows and Linux downloads it is beside the emulator, as `control.py`, and needs Python 3. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands, as `-h` does.
 
 ```
 control.py ls /software/mindset               list the files there

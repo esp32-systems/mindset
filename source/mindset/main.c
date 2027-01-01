@@ -10,7 +10,7 @@
 // *******************************************************************************************
 //
 //      Runs the Mindset in real time, a frame (a 60th of a second) at a time. Scroll Lock stops it, in the
-//      debugger (the runtime's -debug starts it stopped), and Print Screen opens the menu. In the runtime
+//      debugger (the runtime's -debug starts it stopped), and Ctrl-F11 opens the menu. In the runtime
 //      the options in help.txt can be given.
 //
 //      Every five seconds it logs how busy it is (the share of real time spent running the machine), where
@@ -200,7 +200,7 @@ int MAINPROGRAM(void) {
     #ifdef CPU_DEBUGGER
     DBGSetIdle(CTLUpdate);                                                          // Commands work in the debugger too.
     #endif
-    LOG("Mindset : Print Screen the menu, Scroll Lock the debugger");
+    LOG("Mindset : Ctrl-F11 the menu, Scroll Lock the debugger");
     MCHStartClock();
     while (COMAppRunning()) {
         CTLUpdate();                                                                // Commands from control.py

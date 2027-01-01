@@ -128,9 +128,9 @@ def Control():
             Do("regs", "bx=1234")
             Check("regs", "BX=1234" in Do("regs"), Do("regs"))
             Do("resume")
-            Do("key", "print")
+            Do("key", "ctrl+f11")
             menu = Do("menu")
-            Check("Print Screen opens the menu", "Mindset" in menu and "Drive A" in menu, menu)
+            Check("Ctrl-F11 opens the menu", "Mindset" in menu and "Drive A" in menu, menu)
             Do("key", "down", "down", "return")                                 # Drive A : (empty), msdos-2.11.imd, vyper.imd
             menu = Do("menu")
             Check("It lists the disks", "msdos-2.11.imd" in menu and "vyper.imd" in menu, menu)

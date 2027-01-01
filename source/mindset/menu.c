@@ -9,13 +9,13 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      Print Screen opens it, over the Mindset's display, and the Mindset stops (and is
+//      Ctrl-F11 opens it, over the Mindset's display, and the Mindset stops (and is
 //      silent) while it is open.
 //
 //          Up, down                        Move
 //          Return                          Do what is chosen, or change it
 //          Left, right                     Change it
-//          Print Screen, or Escape         Close it
+//          Ctrl-F11, or Escape         Close it
 //
 //      Keys come from the keyboard's handler, and the Mindset doesn't see one that closed it until it
 //      has gone up. Its font is common's.
@@ -438,7 +438,7 @@ int MENGetSelected(void) { return FIRST_ROW + (browsing ? entry - top : selected
  * @return     true if it was for the menu.
  */
 bool MENKey(uint8_t code) {
-    if (code == KEY_SYSRQ) {
+    if (code == KEY_MENU) {
         if (open) MENClose(); else MENOpen();
         return true;
     }

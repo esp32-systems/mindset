@@ -60,10 +60,12 @@ jobs:
         run: CMAKE_PREFIX_PATH="$HOME/sdl" make -C source/mindset emulator
       - name: Put it together
         run: |
-          mkdir -p out && cp build/mindset LICENSE NOTICE documents/{enhancements,install,limits,roms,todo,usage,validation}.md out/
+          mkdir -p out && cp build/mindset LICENSE NOTICE documents/{control,enhancements,install,limits,roms,todo,usage,validation}.md out/
           cp -L ~/sdl/lib/libSDL3.so.0 out/
+          cp source/shared/scripts/control.py source/scripts/machine.py source/scripts/dosdisk.py out/
           patchelf --set-rpath '$ORIGIN' out/mindset
           out/mindset --help
+          python3 -B out/control.py -h >/dev/null
           tar czf mindset-linux.tar.gz --transform 's,^out,mindset,' out
       - uses: actions/upload-artifact@v7
         with: { name: mindset-linux, path: mindset-linux.tar.gz, if-no-files-found: error }
@@ -79,7 +81,8 @@ jobs:
       - name: Build
         run: |
           make -C source/mindset windows
-          cp LICENSE NOTICE documents/{enhancements,install,limits,roms,todo,usage,validation}.md build/windows/
+          cp LICENSE NOTICE documents/{control,enhancements,install,limits,roms,todo,usage,validation}.md build/windows/
+          cp source/shared/scripts/control.py source/scripts/machine.py source/scripts/dosdisk.py build/windows/
       - uses: actions/upload-artifact@v7
         with: { name: mindset-windows, path: build/windows, if-no-files-found: error }
 
@@ -93,7 +96,7 @@ jobs:
       - name: It runs, and asks for its ROMs
         shell: bash
         run: |
-          cd mindset && ./mindset.exe --help
+          cd mindset && ./mindset.exe --help && python -X utf8 -B control.py -h >/dev/null
           mkdir card && ./mindset.exe -storage card -headless -frames 5 >log.txt 2>&1 && exit 1
           cat log.txt && grep "ROMs are needed" log.txt
 

@@ -14,7 +14,7 @@
   -replay <file>      give IN the values MAME read (source/scripts/tracecompare.py)
   -listing <dir>      write disassemblies of the four ROMs there, and stop
 
-Print Screen (or F12) the menu, Scroll Lock the debugger, Ctrl-F12 turbo, Ctrl-Escape
+Ctrl-F11 the menu, Scroll Lock the debugger, Ctrl-F12 turbo, Ctrl-Escape
 restart. Click in the window to use the mouse ; the middle button lets it go. ALT-F11 is
 SYS CONFIG, and ALT-F12 RESET.
 

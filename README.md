@@ -13,7 +13,7 @@ Its ROMs and disks aren't here : `documents/roms.md` says what they are, and whe
 | **Disks** | ImageDisk files (`.imd`) or plain images (`.img`). What is written is in the file a couple of seconds later. |
 | **Hard disks** | A directory on the SD card is drive C, its files ordinary ones. MS-DOS 2.11 starts from it. |
 | **Cartridges** | ROM, and battery backed RAM kept in a file. `makecart.py` makes a ROM cartridge from a program. |
-| **The menu (Print Screen)** | The disks and cartridges, resetting, and the speed. |
+| **The menu (Ctrl-F11)** | The disks and cartridges, resetting, and the speed. |
 | **The debugger (Scroll Lock)** | The registers, code disassembled, interrupts, timers and memory. Step, step over, run to a breakpoint, reset. |
 | **Your own programs** | `control.py dosrun program.com` runs a program made on the PC. |
 
