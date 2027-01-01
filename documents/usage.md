@@ -132,6 +132,8 @@ SYS CONFIG changes the first five. Holding SHIFT down as the Mindset starts igno
 
 | Option | |
 | --- | --- |
+| `<file>` | Start this file, from anywhere on the PC. It can be before or after the options |
+| `-start <file>` | Start one that is on the storage |
 | `-storage <dir>` | The directory for the disks and `mindset.cfg` |
 | `-disk0 <file>`, `-disk1 <file>` | The disks in drives A and B (`-load` is the same as `-disk0`) |
 | (a directory `hd0` in that) | Drive C (above) |
