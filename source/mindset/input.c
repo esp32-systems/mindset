@@ -9,7 +9,7 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      Print Screen, F12       The menu (ALT-F12 is the Mindset's ALT-RESET)
+//      Print Screen            The menu (ALT-F12 is the Mindset's ALT-RESET)
 //      F8 to F10               The Mindset's own : they aren't used here
 //      Ctrl-Escape             Reset
 //      Ctrl-F12                Turbo, on or off : as fast as it will go

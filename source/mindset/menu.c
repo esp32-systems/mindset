@@ -18,7 +18,7 @@
 //          Print Screen, or Escape         Close it
 //
 //      Keys come from the keyboard's handler, and the Mindset doesn't see one that closed it until it
-//      has gone up. F12 is the same as Print Screen. Its font is common's.
+//      has gone up. Its font is common's.
 //      The commit the emulator was built from (commit.cmake) is in the frame, bottom right.
 //
 
@@ -486,7 +486,7 @@ static void _BrowseKey(uint8_t code) {
  * @return     true if it was for the menu.
  */
 bool MENKey(uint8_t code) {
-    if (code == KEY_SYSRQ || code == KEY_F12) {
+    if (code == KEY_SYSRQ) {
         if (open) MENClose(); else MENOpen();
         return true;
     }

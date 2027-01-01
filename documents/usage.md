@@ -32,7 +32,7 @@ Then, for example :
 
 | Key | Does |
 | --- | --- |
-| Print Screen, or F12 | The menu |
+| Print Screen | The menu |
 | Scroll Lock | The debugger |
 | Ctrl-F12 | Turbo : as fast as it will go, or not |
 | Ctrl-Escape | Reset |
@@ -51,7 +51,7 @@ The keys are where they are on a PC keyboard, except for these :
 | SYS CONFIG | ALT and F11 |
 | RESET | ALT and F12 |
 
-ALT here is the left one. F12 alone is the menu.
+ALT here is the left one.
 
 **SYS CONFIG** (ALT-F11) is the Mindset's own settings screen : the display (a monitor, or a television), the beeper, the order programs are looked for, the time, and the screen's position.
 

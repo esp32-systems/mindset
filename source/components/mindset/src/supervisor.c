@@ -129,7 +129,7 @@ void SUPUpdateKeys(void) {
         for (int c = 0;c < COLUMNS;c++) {
             uint8_t key = keyMatrix[r][c];
             bool real = KBDIsUSBKeyDown(key);
-            if (key == KEY_F12 && !alt) real = false;                               // (F12 alone is the menu.)
+            if (key == KEY_F12 && !alt) real = false;                               // (F12 alone isn't a key.)
             bool down = (key != 0) && ((real && !waitForRelease) || key == typedKey || key == typedShift);
             if (down) columns &= ~(1 << c);
         }
