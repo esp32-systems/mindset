@@ -100,12 +100,20 @@ static void _StartAtHome(void) {
 //
 // *******************************************************************************************
 
-static void _Say(const char *format,...) {
-    va_list args;
-    va_start(args,format);
-    vsnprintf(message,sizeof(message),format,args);
-    va_end(args);
-}
+#define MEN_OWN_Last
+#define MEN_OWN_Volume
+#define MEN_OWN_ChangeVolume
+#define MEN_OWN_Print
+#define MEN_OWN_DrawCharacter
+#define MEN_OWN_MENUpdate
+#define MEN_OWN_MENKey
+#define MEN_NO_Last
+#define MEN_NO_Volume
+#define MEN_NO_ChangeVolume
+static int specials = 0;                                                            // How many of the list aren't files
+static int kind = 0;                                                                // The one being chosen
+static void _ChooseEntry(void);
+#include "menu_shared.h"
 
 static void _Reset(void) { MENClose();MCHReset(); }
 
@@ -194,8 +202,6 @@ static const struct {
     { "The cartridge in slot 1",CARTRIDGES,"(empty)",_Insert1 },
     { "The cartridge in slot 2",CARTRIDGES,"(empty)",_Insert2 }
 };
-static int kind = 0;                                                                // The one being chosen
-static int specials = 0;                                                            // How many of the list aren't files
 
 static void _Browse(int k);
 static void _BrowseRun(void) { _Browse(0); }
@@ -229,16 +235,6 @@ static const ITEM items[] = {
 //
 // *******************************************************************************************
 
-//
-//      It lists what isn't a file ("(none)"), the directories, then the files of that kind.
-//
-static int _Compare(const void *a,const void *b) {
-    const ENTRY *ea = a,*eb = b;
-    if (ea->isDirectory != eb->isDirectory) return ea->isDirectory ? -1 : 1;
-    if (ea->isOther != eb->isOther) return ea->isOther ? 1 : -1;
-    return strcasecmp(ea->name,eb->name);
-}
-
 static bool _IsListed(const char *name) {
     const char *dot = strrchr(name,'.');
     char extension[8];
@@ -247,21 +243,6 @@ static bool _IsListed(const char *name) {
     for (;*dot != '\0';dot++) extension[n++] = tolower((uint8_t)*dot);
     extension[n++] = '.';extension[n] = '\0';
     return strstr(kinds[kind].extensions,extension) != NULL;
-}
-
-static void _AddEntry(const char *name,bool isDirectory) {
-    strcpy(entries[entryCount].name,name);
-    entries[entryCount].isOther = false;entries[entryCount++].isDirectory = isDirectory;
-}
-
-/**
- * @brief      Add what is in the directory. All of it is shown, so that one with nothing for this in it doesn't look
- *             empty. What can't be used is grey, after the rest, and doesn't take the last quarter of the room.
- */
-static void _AddFound(const char *name,bool isDirectory,bool isWanted) {
-    if (!isDirectory && !isWanted && entryCount >= MAX_ENTRIES * 3 / 4) return;
-    _AddEntry(name,isDirectory);
-    entries[entryCount - 1].isOther = !isDirectory && !isWanted;
 }
 
 static void _ReadDirectory(void) {
@@ -339,14 +320,6 @@ static void _DrawCharacter(uint8_t *fb,int column,int row,uint8_t c,uint32_t ink
             *p++ = colour;*p++ = colour >> 8;*p++ = colour >> 16;
         }
     }
-}
-
-/**
- * @brief      Is a row of the list a file that can't be used ?
- */
-static bool _IsOther(int row) {
-    const int i = top + row - FIRST_ROW;
-    return browsing && row >= FIRST_ROW && row < FIRST_ROW + LIST_ROWS && i < entryCount && entries[i].isOther;
 }
 
 /**
@@ -456,27 +429,6 @@ const char *MENGetText(int row) {
 }
 
 int MENGetSelected(void) { return FIRST_ROW + (browsing ? entry - top : selected); }
-
-/**
- * @brief      A key, when a list of files is shown.
- */
-static void _BrowseKey(uint8_t code) {
-    switch (code) {
-        case KEY_UP:        entry--;break;
-        case KEY_DOWN:      entry++;break;
-        case KEY_PAGEUP:    entry -= LIST_ROWS;break;
-        case KEY_PAGEDOWN:  entry += LIST_ROWS;break;
-        case KEY_ENTER: case KEY_KPENTER: _ChooseEntry();break;
-        case KEY_ESC:       browsing = false;break;
-        default:
-            if (code >= KEY_A && code <= KEY_Z) for (int i = 1;i <= entryCount;i++) { // The first name with that letter, or the next
-                const int e = (entry + i) % entryCount;
-                if ((entries[e].name[0] | 0x20) == code - KEY_A + 'a') { entry = e;break; }
-            }
-    }
-    if (entry >= entryCount) entry = entryCount - 1;
-    if (entry < 0) entry = 0;
-}
 
 /**
  * @brief      A key has been pressed.

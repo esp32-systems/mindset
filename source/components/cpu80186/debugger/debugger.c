@@ -43,15 +43,16 @@ static bool runOnRelease = false;                                               
 static void (*idle)(void) = NULL;                                                   // Called while stopped
 static uint32_t lastKeyCheck,lastDraw;
 
-void DBGSetIdle(void (*function)(void)) { idle = function; }
+#define DBG_OWN_DBGSetMachine
+#define DBG_OWN_Redraw
+#define DBG_OWN_DBGIsStopped
+#define DBG_OWN_DBGSetPages
+#define DBG_OWN_DBGReadData
+#define DBG_NO_Redraw
+static bool hit[256];                                                               // Those that were, at this look
+static volatile bool pressed[256];                                                  // Since they were last looked at : DBGKeyPressed()
+#include "debugger_shared.h"
 bool DBGIsStopped(void) { return !dbg.running; }
-
-/**
- * @brief      Start stopped, in the debugger, rather than running.
- */
-void DBGStartStopped(void) {
-    startStopped = true;
-}
 
 // *******************************************************************************************
 //
@@ -100,14 +101,6 @@ static void _DBGRedraw(void) {
     DBGDrawScreen();
     DBGPlatformShow();
     lastDraw = COMClock();
-}
-
-/**
- * @return     true if the debugger's screen is on the display : the application should
- *             not draw.
- */
-bool DBGIsShowing(void) {
-    return dbg.showing;
 }
 
 /**
@@ -168,26 +161,6 @@ static int _DBGRun(void) {
 static const uint8_t hexKeys[16] = {
     KEY_0,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_A,KEY_B,KEY_C,KEY_D,KEY_E,KEY_F
 };
-static volatile bool pressed[256];                                                  // Since they were last looked at : DBGKeyPressed()
-static bool hit[256];                                                               // Those that were, at this look
-
-/**
- * @brief      A key has been pressed. (This is in the keyboard's task.) It is kept until the debugger looks, so one that is
- *             let go again before that isn't missed.
- *
- * @param[in]  code  Its USB code
- */
-void DBGKeyPressed(uint8_t code) { pressed[code] = true; }
-
-/**
- * @brief      Take the keys pressed since last time, into hit[].
- */
-static void _TakeKeys(void) {
-    for (int i = 0;i < 256;i++) {
-        hit[i] = pressed[i];
-        if (hit[i]) pressed[i] = false;
-    }
-}
 
 /**
  * @brief      Check the keys (at most once a millisecond), acting on those that have gone

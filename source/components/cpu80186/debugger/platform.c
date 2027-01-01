@@ -39,48 +39,20 @@ static uint8_t *saved = NULL;                                                   
 static DBGCELL painted[GRID_HEIGHT][GRID_WIDTH];                                    // What is drawn there.
 static uint8_t colourBytes[5][3];                                                   // Colours, as the frame buffer's bytes.
 
-/**
- * @brief      Set up the colours.
- */
-void DBGPlatformStart(void) {
-    for (int i = 0;i < 5;i++) {                                                     // 0xRGB -> blue, green, red bytes.
-        int c = dbgColours[i];
-        colourBytes[i][0] = (c & 15) * 17;
-        colourBytes[i][1] = ((c >> 4) & 15) * 17;
-        colourBytes[i][2] = ((c >> 8) & 15) * 17;
-    }
-}
-
-/**
- * @brief      Sound on (running) or off (stopped) : the sound stops with the CPU.
- */
-void DBGPlatformSound(bool on) {
-    SNDMute(!on);
-}
-
-/**
- * @brief      Fill a rectangle of the frame buffer with a colour.
- */
-static void Fill(uint8_t *fb,int x,int y,int w,int h,int colour) {
-    const uint8_t *c = colourBytes[colour];
-    for (int j = 0;j < h;j++) {
-        uint8_t *p = fb + (y + j) * DSP_STRIDE + x * DSP_BYTES_PER_PIXEL;
-        for (int i = 0;i < w;i++) {
-            *p++ = c[0];*p++ = c[1];*p++ = c[2];
-        }
-    }
-}
+#define DBG_OWN_SaveRestore
+#define DBG_OWN_DBGPlatformShow
+#include "debugger_platform_shared.h"
 
 /**
  * @brief      Draw a row of the grid on the frame buffer.
  */
-static void DrawRow(uint8_t *fb,int row) {
+static void _DrawRow(uint8_t *fb,int row) {
     int y = Y_ORIGIN + row * CELL_HEIGHT * SCALE;
-    Fill(fb,X_ORIGIN,y,AREA_WIDTH,CELL_HEIGHT * SCALE,DBG_BACKGROUND);
+    _Fill(fb,X_ORIGIN,y,AREA_WIDTH,CELL_HEIGHT * SCALE,DBG_BACKGROUND);
     for (int col = 0;col < GRID_WIDTH;col++) {
         DBGCELL *cell = &dbgGrid[row][col];
         int x = X_ORIGIN + col * CELL_WIDTH * SCALE;
-        if ((cell->colours & 15) != DBG_BACKGROUND) Fill(fb,x,y,CELL_WIDTH * SCALE,CELL_HEIGHT * SCALE,cell->colours & 15);
+        if ((cell->colours & 15) != DBG_BACKGROUND) _Fill(fb,x,y,CELL_WIDTH * SCALE,CELL_HEIGHT * SCALE,cell->colours & 15);
         const uint8_t *glyph = debuggerFont + (cell->character - 0x20) * 5;
         for (int column = 0;column < 5;column++) {                                  // Each column, runs of set pixels.
             uint8_t bits = glyph[column];
@@ -88,7 +60,7 @@ static void DrawRow(uint8_t *fb,int row) {
                 if ((bits & (1 << line)) == 0) { line++;continue; }
                 int start = line;
                 while (line < 7 && (bits & (1 << line)) != 0) line++;
-                Fill(fb,x + column * SCALE,y + start * SCALE,SCALE,(line - start) * SCALE,cell->colours >> 4);
+                _Fill(fb,x + column * SCALE,y + start * SCALE,SCALE,(line - start) * SCALE,cell->colours >> 4);
             }
         }
     }
@@ -99,7 +71,7 @@ static void DrawRow(uint8_t *fb,int row) {
  *
  * @param[in]  save  true to save it, false to put it back.
  */
-static void SaveRestore(uint8_t *fb,bool save) {
+static void _SaveRestore(uint8_t *fb,bool save) {
     if (saved == NULL) saved = malloc(AREA_WIDTH * AREA_HEIGHT * DSP_BYTES_PER_PIXEL);
     if (saved == NULL) return;
     for (int y = 0;y < AREA_HEIGHT;y++) {
@@ -119,7 +91,7 @@ void DBGPlatformShow(void) {
     if (fb == NULL) return;
     if (!dbg.showing) {                                                             // Gone : what was there, back.
         if (onDisplay) {
-            SaveRestore(fb,false);
+            _SaveRestore(fb,false);
             DSPFlush(Y_ORIGIN,AREA_HEIGHT);
             onDisplay = false;
         }
@@ -127,14 +99,14 @@ void DBGPlatformShow(void) {
     }
     bool all = !onDisplay;
     if (all) {                                                                      // Newly shown : keep what is under it.
-        SaveRestore(fb,true);
+        _SaveRestore(fb,true);
         onDisplay = true;
     }
     int first = -1,last = -1;
     for (int row = 0;row < GRID_HEIGHT;row++) {
         bool changed = all || memcmp(painted[row],dbgGrid[row],sizeof(painted[row])) != 0;
         if (changed) {
-            DrawRow(fb,row);
+            _DrawRow(fb,row);
             memcpy(painted[row],dbgGrid[row],sizeof(painted[row]));
             if (first < 0) first = row;
             last = row;
