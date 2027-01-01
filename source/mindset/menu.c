@@ -91,7 +91,7 @@ static bool drawBox = true;                                                     
  */
 static void _StartAtHome(void) {
     FSOBJECTINFO info;
-    if (strcmp(directory,"/") == 0 && FSStatus("/mindset",&info) >= 0 && info.isDirectory) strcpy(directory,"/mindset");
+    if (strcmp(directory,"/") == 0 && FSStatus("/software/mindset",&info) >= 0 && info.isDirectory) strcpy(directory,"/software/mindset");
 }
 
 // *******************************************************************************************

@@ -213,7 +213,7 @@ static bool _SETWrite(void) {
         mouseOnLeft ? "left" : "right",mouseSpeed,zone,server,MCHGetSpeed(),media[0],media[1],media[2],media[3]);
     if (size >= (int)sizeof(text)) return false;
     #ifndef RUNTIME
-    FSCreateDirectory("/mindset");                                                   // (The rest of the card is for other things.)
+    FSCreateDirectory("/software"),FSCreateDirectory("/software/mindset");          // (The rest of the card is for other things.)
     #endif
     int32_t e = FSCreate((char *)fileName);
     int32_t h = (e < 0) ? e : FSOpen((char *)fileName);

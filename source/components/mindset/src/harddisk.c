@@ -67,6 +67,15 @@
 #include "esp_heap_caps.h"
 #endif
 
+//
+//      Where the drives' directories, hd0 to hd3, are.
+//
+#ifdef RUNTIME
+#define HARD_DISKS      ""
+#else
+#define HARD_DISKS      "/software/mindset"
+#endif
+
 #define DRIVES          (4)                                                         // As many as DOS 2.11 takes.
 #define SECTOR          (512)
 #define TRACK_SECTORS   (17)                                                        // The shape, for 02-04 : the XT's.
@@ -232,11 +241,11 @@ static bool _HRDPath(int drive,const NODE *nodes,int node,char *path) {
     build[at] = '\0';
     for (;node != 0;node = nodes[node].parent) {                                    // From the end, back to the root.
         int n = (int)strlen(nodes[node].real);
-        if (at < n + 8) return false;
+        if (at < n + 8 + (int)sizeof(HARD_DISKS)) return false;
         at -= n;memcpy(build + at,nodes[node].real,(size_t)n);
         build[--at] = '/';
     }
-    snprintf(path,PATH_SIZE,"/hd%d%s",drive,build + at);
+    snprintf(path,PATH_SIZE,HARD_DISKS "/hd%d%s",drive,build + at);
     return true;
 }
 
@@ -244,7 +253,7 @@ static bool _HRDPath(int drive,const NODE *nodes,int node,char *path) {
  * @brief      The name a file being saved has until they all are.
  */
 static void _HRDTemporary(int drive,int node,char *path) {
-    snprintf(path,PATH_SIZE,"/hd%d-%d.new",drive,node);
+    snprintf(path,PATH_SIZE,HARD_DISKS "/hd%d-%d.new",drive,node);
 }
 
 /**
@@ -411,7 +420,7 @@ static bool _HRDWriteEntries(DRIVE *d,int node,int start,int end,int *next) {
  */
 static bool _HRDOpen(int drive) {
     char path[PATH_SIZE];
-    snprintf(path,PATH_SIZE,"/hd%d",drive);
+    snprintf(path,PATH_SIZE,HARD_DISKS "/hd%d",drive);
     int32_t h = FSOpenDirectory(path);
     if (h < 0) return false;
     FSCloseDirectory(h);

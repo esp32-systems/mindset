@@ -73,12 +73,12 @@ What the Mindset writes to a disk goes to its file about 2 seconds after it stop
 
 ## Hard disks
 
-A directory called `hd0` at the top of the SD card (or of the PC's `-storage` directory) is DOS's drive C. `hd1` is D, then `hd2` and `hd3`. What is in it is what DOS sees, so copy files in and out as you like, then reset the Mindset. It needs MS-DOS 2.11.
+A directory called `hd0` in `/software/mindset` on the SD card (or at the top of the PC's `-storage` directory) is DOS's drive C. `hd1` is D, then `hd2` and `hd3`. What is in it is what DOS sees, so copy files in and out as you like, then reset the Mindset. It needs MS-DOS 2.11.
 
 To make one that starts by itself, copy all of the DOS disk into it :
 
 ```
-python3 source/scripts/dosdisk.py all disks/msdos-2.11.imd /media/you/card/hd0
+python3 source/scripts/dosdisk.py all disks/msdos-2.11.imd /media/you/card/software/mindset/hd0
 ```
 
 With no disk in drive A (take it out in the menu, and reset), the Mindset then starts from C. With one in, it starts from that as before, and C is there too.
@@ -173,8 +173,8 @@ Scroll Lock stops the Mindset and shows the debugger, on the board or the PC.
 `source/scripts/control.py` controls the emulator from a PC while it runs : the board, over its USB-C cable, or with `-r` the PC version, if that was started with `-control`. It copies files, starts programs, presses keys, takes pictures, reads and changes memory, and measures the speed. [control.md](control.md) has all its commands, as `-h` does.
 
 ```
-control.py ls /mindset               list the files there
-control.py disk 0 /mindset/dos.imd   put a disk in drive A
+control.py ls /software/mindset               list the files there
+control.py disk 0 /software/mindset/dos.imd   put a disk in drive A
 control.py type 'dir\n'              type
 control.py shot                      save the display, as shot.png
 ```

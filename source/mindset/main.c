@@ -40,7 +40,7 @@ static ROMFILE romFiles[] = {                                                   
 #ifdef RUNTIME
 #define CONFIG_FILE     "/mindset.cfg"
 #else
-#define CONFIG_FILE     "/mindset/mindset.cfg"                                      // The rest of the card is for other things.
+#define CONFIG_FILE     "/software/mindset/mindset.cfg"                             // The rest of the card is for other things.
 #endif
 #define REPORT_US       (5000000)
 #define TYPE_AFTER      (60)                                                        // Seconds, for -type : DOS has started

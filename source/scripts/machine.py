@@ -27,7 +27,7 @@ REGISTERS = "AX BX CX DX SI DI BP SP CS DS ES SS IP FLAGS".split()
 FLAGS = ("FLAGS","----ODITSZ-A-P-C")
 ADDRESS_DIGITS = 5
 DRIVES = { "0":"0","1":"1" }
-START_DIRECTORY = "/mindset"
+START_DIRECTORY = "/software/mindset"
 TYPING = None
 
 ALIASES.update({ "mount":"disk","disks":"disk","umount":"eject","unmount":"eject","carts":"cart" }) # Old words for them
@@ -205,7 +205,7 @@ def DgetCommand(link,storage,words,args):
 @Command("dall <disk> [dir]","copy all of a DOS disk into a directory of the storage (hd0, drive C, if not given). Then reset, for DOS to see it.","files",words = (1,2))
 def DallCommand(link,storage,words,args):
     c = Controller(link)
-    top = (words[1] if len(words) > 1 else "hd0").rstrip("/")
+    top = (words[1] if len(words) > 1 else "hd0" if link.serial is None else "software/mindset/hd0").rstrip("/")
     for name,data in c.LoadDisk(c.Image(words[0])).All():
         storage.MakePath(top + "/" + name)
         if data is not None:
@@ -241,7 +241,7 @@ def DosrunCommand(link,storage,words,args):
     for file in words:
         disk.Put(os.path.basename(file),open(file,"rb").read())
     link.Command("UNMOUNT",1)                                             # (What was in it is written back.)
-    image = RUN_DISK if link.serial is None else "mindset/" + RUN_DISK    # (With the board's other disks.)
+    image = RUN_DISK if link.serial is None else "software/mindset/" + RUN_DISK    # (With the board's other disks.)
     c.SaveDisk(image,disk)
     link.Command("MOUNT",1,Name(image))
     c.Type("b:{0}\\n".format(name.lower()))
